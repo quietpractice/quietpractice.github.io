@@ -147,7 +147,8 @@ function seedDemo() {
     practice[k] = { am, pm, sleep, lessons: yes(0.7) };
     // today: a full, typical morning already saved; the evening is left for the viewer to fill in
     if (off === 0) practice[k] = { am: { ee: true, tr: true, b20: true, hongsau: 20, aum: 10, mm: true, kriya: 36, jm: true, silence: 15,
-      savedAt: at(0, 6, 40) }, pm: {}, sleep, lessons: true };
+      savedAt: at(0, 6, 40) }, pm: {}, lessons: true,
+      sleep: { ...sleep, bed: '22:25', wake: '05:40', wakeups: 1, awake: 10, back: 'easy', rest: 'ok' } };   // last night: a little short, like most
   }
   practice[keyOf(dayAt(-1))].pickup = { lesson: '12', page: '3', para: '2' };
   const entries = {};
