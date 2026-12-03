@@ -675,9 +675,9 @@ function viewGita() {
     </header>
     ${ART.battlefield}
     <section class="card" style="padding:18px;display:flex;flex-direction:column;gap:10px">
-      <p style="margin:0;font-family:var(--serif);font-style:italic;font-weight:500;font-size:19px;line-height:1.35;color:var(--pale)">“Gathered on the holy field of Kurukshetra, eager to fight, my sons and the sons of Pandu — what did they do, O Sanjaya?”</p>
+      <p style="margin:0;font-family:var(--serif);font-style:italic;font-weight:500;font-size:19px;line-height:1.35;color:var(--pale)">“Gathered on the holy field of Kurukshetra, eager to fight, my sons and the sons of Pandu — what did they, O Sanjaya?”</p>
       <div style="font-size:11px;color:var(--subtle);letter-spacing:.1em;text-transform:uppercase">Gita 1:1 · The blind king asks</div>
-      <p style="margin:0;font-size:13.5px;line-height:1.55;color:#C9D1E4">Read inwardly, the battlefield is your own body and mind. The Kurus are restless habits and desires; the Pandavas are the soul’s discriminating qualities. Each evening, ask the king’s question of yourself: today, what did they do?</p>
+      <p style="margin:0;font-size:13.5px;line-height:1.55;color:#C9D1E4">Read inwardly, the battlefield is your own body and mind. The Kurus are restless habits and desires; the Pandavas are the soul’s discriminating qualities. Each evening, ask the king’s question of yourself: today, what did they?</p>
     </section>
     <section style="position:relative;overflow:hidden;background:radial-gradient(120% 80% at 50% 0%,#22366B 0%,#15244A 70%);border:1px solid rgba(226,190,98,.45);border-radius:22px;padding:18px 18px 20px;display:flex;flex-direction:column;gap:14px;box-shadow:0 10px 30px rgba(0,0,0,.25)">
       <div style="display:flex;align-items:center;justify-content:space-between;gap:10px">
