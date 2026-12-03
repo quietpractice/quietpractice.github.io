@@ -138,8 +138,9 @@ function seedDemo() {
       savedAt: at(off, 20, 40 + Math.floor(rnd() * 55)) };
     if (i === 2 || i === 5) pm = {};                                       // two missed evenings
     if (i === 3) { am.aum = 0; am.mm = false; am.jm = false; am.kriya = 14; am.silence = 5; }   // a short, rushed morning
-    const bed = 21 * 60 + 30 + Math.floor(rnd() * 110), sleepFor = 5 * 60 + 40 + Math.floor(rnd() * 190);
-    const awake = pick([0, 5, 10, 15, 20, 30]), net = sleepFor - awake;
+    // sleep: most nights fall a little short of the 7h 30m goal, a few reach it, a couple are rough
+    const bed = 21 * 60 + 30 + Math.floor(rnd() * 110), sleepFor = pick([330, 360, 375, 390, 400, 405, 415, 420, 430, 440, 460, 480]) + Math.floor(rnd() * 10);
+    const awake = pick([0, 5, 10, 10, 15, 20, 30, 40]), net = sleepFor - awake;
     const sleep = { bed: hm(bed), wake: hm(bed + sleepFor), wakeups: pick([0, 1, 1, 2, 3]), awake,
       back: pick(['easy', 'easy', 'slow', 'no']), rest: net > 450 ? pick(['good', 'great']) : net > 400 ? pick(['ok', 'good']) : pick(['low', 'ok']),
       notes: '', savedAt: at(off, 6, 10 + Math.floor(rnd() * 20)) };
