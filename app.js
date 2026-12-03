@@ -121,18 +121,32 @@ const freshGita = () => ({ anchor: keyOf(dayAt(0)), anchorIdx: 0, entries: {} })
 // a fresh two weeks of sample practice, sleep and reflections, rebuilt every time the demo opens
 function seedDemo() {
   const at = (off, h, m) => { const d = dayAt(off); d.setHours(h, m, 0, 0); return d.getTime(); };
-  const full = { ee: true, tr: true, b20: true, hongsau: 15, aum: 10, mm: true, kriya: 36, jm: true, silence: 15 };
+  // fixed-seed random numbers: the sample varies from day to day like a real record, but is the same every time it opens
+  let seed = 108;
+  const rnd = () => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; };
+  const pick = a => a[Math.floor(rnd() * a.length)];
+  const yes = p => rnd() < p;
+  const hm = mins => `${String(Math.floor(mins / 60) % 24).padStart(2, '0')}:${String(mins % 60).padStart(2, '0')}`;
   const practice = {};
   for (let off = -13; off <= 0; off++) {
     const i = off + 13, k = keyOf(dayAt(off));
-    const am = { ...full, kriya: [36, 24, 48, 36][i % 4], hongsau: [15, 20, 15, 10][i % 4], savedAt: at(off, 6, 40) };
-    let pm = { ...full, kriya: [24, 14, 36][i % 3], hongsau: [10, 5, 15][i % 3], aum: [10, 5, 10][i % 3], silence: [10, 5, 20][i % 3], savedAt: at(off, 21, 5) };
-    if (i === 3 || i === 8) pm = { ...pm, hongsau: 5, aum: 0, mm: false, jm: false, kriya: 14, silence: 5 };
-    if (i === 1) pm = {};
-    const sleep = { bed: ['22:10', '22:30', '21:55', '22:45'][i % 4], wake: ['05:50', '06:10', '05:40', '06:20'][i % 4], wakeups: i % 3, awake: [5, 15, 10][i % 3],
-      back: ['easy', 'slow', 'easy'][i % 3], rest: ['good', 'ok', 'great', 'good'][i % 4], notes: '', savedAt: at(off, 6, 15) };
-    practice[k] = { am, pm, sleep, lessons: i % 4 !== 2 };
-    if (off === 0) practice[k] = { am, pm: {}, sleep, lessons: true };
+    const am = { ee: yes(0.9), tr: yes(0.85), b20: yes(0.8), hongsau: pick([10, 15, 15, 20, 20, 25]), aum: pick([0, 5, 10, 10, 15, 20]),
+      mm: yes(0.85), kriya: pick([14, 24, 24, 36, 36, 48, 60, 72]), jm: yes(0.8), silence: pick([5, 10, 10, 15, 20, 25, 30]),
+      savedAt: at(off, 6, 20 + Math.floor(rnd() * 50)) };
+    let pm = { ee: yes(0.7), tr: yes(0.6), b20: yes(0.6), hongsau: pick([5, 10, 10, 15, 20]), aum: pick([0, 0, 5, 10]),
+      mm: yes(0.6), kriya: pick([12, 14, 14, 24, 24, 36]), jm: yes(0.6), silence: pick([0, 5, 5, 10, 15]),
+      savedAt: at(off, 20, 40 + Math.floor(rnd() * 55)) };
+    if (i === 2 || i === 5) pm = {};                                       // two missed evenings
+    if (i === 3) { am.aum = 0; am.mm = false; am.jm = false; am.kriya = 14; am.silence = 5; }   // a short, rushed morning
+    const bed = 21 * 60 + 30 + Math.floor(rnd() * 110), sleepFor = 5 * 60 + 40 + Math.floor(rnd() * 190);
+    const awake = pick([0, 5, 10, 15, 20, 30]), net = sleepFor - awake;
+    const sleep = { bed: hm(bed), wake: hm(bed + sleepFor), wakeups: pick([0, 1, 1, 2, 3]), awake,
+      back: pick(['easy', 'easy', 'slow', 'no']), rest: net > 450 ? pick(['good', 'great']) : net > 400 ? pick(['ok', 'good']) : pick(['low', 'ok']),
+      notes: '', savedAt: at(off, 6, 10 + Math.floor(rnd() * 20)) };
+    practice[k] = { am, pm, sleep, lessons: yes(0.7) };
+    // today: a full, typical morning already saved; the evening is left for the viewer to fill in
+    if (off === 0) practice[k] = { am: { ee: true, tr: true, b20: true, hongsau: 20, aum: 10, mm: true, kriya: 36, jm: true, silence: 15,
+      savedAt: at(0, 6, 40) }, pm: {}, sleep, lessons: true };
   }
   practice[keyOf(dayAt(-1))].pickup = { lesson: '12', page: '3', para: '2' };
   const entries = {};
