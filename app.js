@@ -440,7 +440,7 @@ function viewToday() {
       </div>`;
     }
     const right = `<button data-a="toggle" data-v="${it.k}" aria-label="${esc(it.name)} done" aria-pressed="${!!v}" style="width:30px;height:30px;border-radius:15px;flex:none;display:flex;align-items:center;justify-content:center;border:${v ? 'none' : '1.5px solid #5A6B98'};background:${v ? C.gold : 'transparent'};color:#1A1608;font-size:15px;font-weight:700;margin-right:6px;padding:0">${v ? '✓' : ''}</button>`;
-    const line = `<button class="ghost" data-a="toggle" data-v="${it.k}" style="flex:1;min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:1px;padding:10px 0;text-align:left"><span style="font-size:15px;font-weight:500">${esc(it.name)}</span>${it.k === 'affirm' && (S.settings.affirmation || '').trim()
+    const line = `<button class="ghost" data-a="toggle" data-v="${it.k}" style="flex:1;min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:1px;padding:10px 0;text-align:left"><span style="font-size:15px;font-weight:500">${esc(it.name)}${it.k === 'affirm' ? '<span style="font-size:13px;font-weight:400;color:var(--muted)"> · 3× or more, loud to soft</span>' : ''}</span>${it.k === 'affirm' && (S.settings.affirmation || '').trim()
       ? `<span class="serif" style="font-size:15px;font-style:italic;line-height:1.35;color:#E9D9A8;white-space:pre-wrap">“${esc(S.settings.affirmation.trim())}”</span>`
       : `<span style="font-size:12px;color:var(--muted)">${esc(it.sub)}</span>`}</button>${right}`;
     if (it.k === 'lessons') {
