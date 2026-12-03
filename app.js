@@ -19,10 +19,10 @@ const store = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } ca
 
 // ---------- content ----------
 const ITEMS = [
-  { k: 'lessons', name: 'Lessons', sub: 'Once a day', type: 'bool', daily: true },
-  { k: 'sgita', name: 'Study · Bhagavad Gita', sub: 'Once a day', type: 'bool', daily: true, group: 'study', short: 'Gita', tname: 'Gita study' },
-  { k: 'sscoc', name: 'Study · Second Coming of Christ', sub: 'Once a day', type: 'bool', daily: true, group: 'study', short: 'SCOC', tname: 'SCOC study' },
-  { k: 'sother', name: 'Study · Other scripture', sub: 'Once a day', type: 'bool', daily: true, group: 'study', short: 'Other', tname: 'Other study' },
+  { k: 'lessons', name: 'Lessons', sub: 'At least once today', type: 'bool', daily: true },
+  { k: 'sgita', name: 'Study · Bhagavad Gita', sub: 'At least once today', type: 'bool', daily: true, group: 'study', short: 'Gita', tname: 'Gita study' },
+  { k: 'sscoc', name: 'Study · Second Coming of Christ', sub: 'At least once today', type: 'bool', daily: true, group: 'study', short: 'SCOC', tname: 'SCOC study' },
+  { k: 'sother', name: 'Study · Other scripture', sub: 'At least once today', type: 'bool', daily: true, group: 'study', short: 'Other', tname: 'Other study' },
   { k: 'ee', name: 'Energization Exercises', sub: 'EEs', type: 'bool' },
   { k: 'tr', name: 'Tense & Relax', sub: 'T&R', type: 'bool', group: 'prelim', short: 'T&R' },
   { k: 'b20', name: '20-20-20 Breathing', sub: 'Breath', type: 'bool', group: 'prelim', short: '20-20-20' },
@@ -36,13 +36,13 @@ const ITEMS = [
   { k: 'silence', name: 'Sitting in silence', sub: 'Minutes', type: 'mins' },
   { k: 'pray', name: 'Prayer', sub: 'With deep concentration', type: 'bool' },
   { k: 'devotion', name: 'Devotion', sub: 'Practice of devotion', type: 'bool' },
-  { k: 'healing', name: 'Healing Technique', sub: 'Once a day', type: 'bool', daily: true },
-  { k: 'affirm', name: 'Affirmation', sub: 'Once a day · add yours in Settings', type: 'bool', daily: true },
+  { k: 'healing', name: 'Healing Technique', sub: 'At least once today', type: 'bool', daily: true },
+  { k: 'affirm', name: 'Affirmation', sub: 'At least once today · add yours in Settings', type: 'bool', daily: true },
 ];
 const NEW_ITEMS = ['pray', 'devotion', 'healing', 'affirm'];   // added Dec 2026: start switched off
 const NEW_ITEMS3 = ['sgita', 'sscoc', 'sother'];                // scriptural study, added Dec 2026: start switched off
 // rows that combine several switches; an "any" group counts as done when any one of its switches is ticked
-const GROUPS = { prelim: { title: 'Preliminaries', any: false }, study: { title: 'Scriptural study', sub: 'Once a day · any one counts', any: true } };
+const GROUPS = { prelim: { title: 'Preliminaries', any: false }, study: { title: 'Scriptural study', sub: 'At least once today', any: true } };
 // the things a day is measured by: each technique, with an "any" group counted once
 function units(list) {
   const out = [], seen = {};
