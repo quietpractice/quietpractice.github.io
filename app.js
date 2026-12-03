@@ -33,8 +33,8 @@ const ITEMS = [
   { k: 'silence', name: 'Sitting in silence', sub: 'Minutes', type: 'mins' },
   { k: 'pray', name: 'Prayer', sub: 'With deep concentration', type: 'bool' },
   { k: 'devotion', name: 'Devotion', sub: 'Practice of devotion', type: 'bool' },
-  { k: 'healing', name: 'Healing Technique', sub: 'For others and yourself', type: 'bool' },
-  { k: 'affirm', name: 'Affirmation', sub: 'Add yours in Settings', type: 'bool' },
+  { k: 'healing', name: 'Healing Technique', sub: 'Once a day', type: 'bool', daily: true },
+  { k: 'affirm', name: 'Affirmation', sub: 'Once a day · add yours in Settings', type: 'bool', daily: true },
 ];
 const NEW_ITEMS = ['pray', 'devotion', 'healing', 'affirm'];   // added Dec 2026: start switched off
 
@@ -108,7 +108,7 @@ const fmtVal = (k, v) => {
 const DEMO = new URLSearchParams(location.search).has('demo');
 const NS = DEMO ? 'demo.' : '';
 const PKEY = NS + 'practiceLog.v1', SKEY = PKEY + '.settings', GKEY = NS + 'gitaQualities.v1';
-const emptySession = () => ({ lessons: false, ee: false, tr: false, b20: false, mm: false, hongsau: 0, kriya: 0, k2: false, k34: false, jm: false, aum: 0, silence: 0, pray: false, devotion: false, healing: false, affirm: false, savedAt: null });
+const emptySession = () => ({ lessons: false, ee: false, tr: false, b20: false, mm: false, hongsau: 0, kriya: 0, k2: false, k34: false, jm: false, aum: 0, silence: 0, pray: false, devotion: false, savedAt: null });
 const emptySleep = () => ({ bed: '22:00', wake: '06:00', wakeups: 0, awake: 0, back: null, rest: null, notes: '', savedAt: null });
 const defaultSettings = () => ({ goal: 450, hidden: ['k2', 'k34', ...NEW_ITEMS], items2: true, affirmation: '' });
 // Kriya 3 and 4 used to be separate switches; fold any saved choice into the combined one
