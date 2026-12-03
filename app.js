@@ -439,7 +439,7 @@ function viewToday() {
     <div style="display:flex;flex-direction:column;align-items:center;gap:10px;margin-top:4px">
       <button class="ghost" data-a="toggleReview" aria-expanded="${S.review}" style="padding:8px 12px;font-size:13px;font-weight:500;color:var(--gold)">${S.review ? 'Hide review ⌃' : 'Review my day ⌄'}</button>
       ${S.review ? reviewHTML(d, list) : ''}
-      ${full ? `${ART.lotusBloom(230, playBloom)}<div class="caps" style="font-size:11px;letter-spacing:.2em;text-transform:uppercase;color:#F4D98A;margin-top:-6px">A complete day</div>` : ART.lotus(190, .55)}
+      ${full ? `${ART.lotusBloom(230, playBloom)}<div class="caps" style="font-size:11px;letter-spacing:.2em;text-transform:uppercase;color:#F4D98A;margin-top:-6px">A complete day</div>` : ART.lotus(190, .74)}
     </div>
   </div>`;
 }
@@ -686,7 +686,7 @@ function viewGita() {
     <div style="display:flex;flex-direction:column;align-items:center;gap:8px;margin-top:2px">
       <div class="tnum" style="display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:4px 10px;font-size:12px;color:var(--subtle)">${[3, 2, 1, 0].map(i => `<span>${OUT[i].label} <span style="color:${OUT[i].tc}">${tally[i]}</span></span>`).join('')}</div>
       <button class="ghost" data-a="tab" data-v="journal" style="padding:8px 12px;font-size:14px;font-weight:500;color:var(--gold)">Past reflections ›</button>
-      ${ART.lotus(120, .45)}
+      ${ART.lotus(120, .61)}
     </div>
   </div>`;
 }
