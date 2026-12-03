@@ -34,7 +34,7 @@ const ITEMS = [
   { k: 'k34', name: 'Kriya 3 & 4', sub: 'Y / N', type: 'bool' },
   { k: 'jm', name: 'Jyoti Mudra', sub: '+3 Kriyas', type: 'bool' },
   { k: 'silence', name: 'Sitting in silence', sub: 'Minutes', type: 'mins' },
-  { k: 'pray', name: 'Prayer', sub: 'With deep concentration', type: 'bool' },
+  { k: 'pray', name: 'Prayer, with deep concentration', sub: '', tname: 'Prayer', type: 'bool' },
   { k: 'devotion', name: 'Devotion', sub: 'Practice of devotion', type: 'bool' },
   { k: 'healing', name: 'Healing Technique', sub: 'At least once today', type: 'bool', daily: true },
   { k: 'affirm', name: 'Affirmation', sub: 'At least once today · add yours in Settings', type: 'bool', daily: true },
