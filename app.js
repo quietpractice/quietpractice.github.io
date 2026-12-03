@@ -31,7 +31,12 @@ const ITEMS = [
   { k: 'k34', name: 'Kriya 3 & 4', sub: 'Y / N', type: 'bool' },
   { k: 'jm', name: 'Jyoti Mudra', sub: '+3 Kriyas', type: 'bool' },
   { k: 'silence', name: 'Sitting in silence', sub: 'Minutes', type: 'mins' },
+  { k: 'pray', name: 'Prayer', sub: 'With deep concentration', type: 'bool' },
+  { k: 'devotion', name: 'Devotion', sub: 'Practice of devotion', type: 'bool' },
+  { k: 'healing', name: 'Healing Technique', sub: 'For others and yourself', type: 'bool' },
+  { k: 'affirm', name: 'Affirmation', sub: 'Add yours in Settings', type: 'bool' },
 ];
+const NEW_ITEMS = ['pray', 'devotion', 'healing', 'affirm'];   // added Dec 2026: start switched off
 
 const QUALITIES = [
   { sa: 'Abhayam', en: 'Fearlessness', desc: 'Standing unshaken in the soul’s immortality, so that loss, criticism and the unknown cannot grip the heart.', rem: 'When fear rises, place a hand on your heart and silently affirm: “I am protected; I am Spirit.” Then take the next right step.' },
@@ -103,9 +108,9 @@ const fmtVal = (k, v) => {
 const DEMO = new URLSearchParams(location.search).has('demo');
 const NS = DEMO ? 'demo.' : '';
 const PKEY = NS + 'practiceLog.v1', SKEY = PKEY + '.settings', GKEY = NS + 'gitaQualities.v1';
-const emptySession = () => ({ lessons: false, ee: false, tr: false, b20: false, mm: false, hongsau: 0, kriya: 0, k2: false, k34: false, jm: false, aum: 0, silence: 0, savedAt: null });
+const emptySession = () => ({ lessons: false, ee: false, tr: false, b20: false, mm: false, hongsau: 0, kriya: 0, k2: false, k34: false, jm: false, aum: 0, silence: 0, pray: false, devotion: false, healing: false, affirm: false, savedAt: null });
 const emptySleep = () => ({ bed: '22:00', wake: '06:00', wakeups: 0, awake: 0, back: null, rest: null, notes: '', savedAt: null });
-const defaultSettings = () => ({ goal: 450, hidden: ['k2', 'k34'] });
+const defaultSettings = () => ({ goal: 450, hidden: ['k2', 'k34', ...NEW_ITEMS], items2: true, affirmation: '' });
 // Kriya 3 and 4 used to be separate switches; fold any saved choice into the combined one
 function normalizeSettings(st) {
   const h = Array.isArray(st.hidden) ? st.hidden : ['k2', 'k34'];
@@ -113,6 +118,8 @@ function normalizeSettings(st) {
     const keep = h.filter(x => x !== 'k3' && x !== 'k4');
     st.hidden = h.includes('k3') && h.includes('k4') ? [...keep, 'k34'] : keep;
   } else st.hidden = h;
+  // settings saved before the four newer techniques existed: keep them switched off
+  if (!st.items2) { st.hidden = [...st.hidden, ...NEW_ITEMS.filter(k => !st.hidden.includes(k))]; st.items2 = true; }
   return st;
 }
 const shown = () => ITEMS.filter(it => !(S.settings.hidden || []).includes(it.k));
@@ -412,7 +419,9 @@ function viewToday() {
       </div>`;
     }
     const right = `<button data-a="toggle" data-v="${it.k}" aria-label="${esc(it.name)} done" aria-pressed="${!!v}" style="width:30px;height:30px;border-radius:15px;flex:none;display:flex;align-items:center;justify-content:center;border:${v ? 'none' : '1.5px solid #5A6B98'};background:${v ? C.gold : 'transparent'};color:#1A1608;font-size:15px;font-weight:700;margin-right:6px;padding:0">${v ? '✓' : ''}</button>`;
-    const line = `<button class="ghost" data-a="toggle" data-v="${it.k}" style="flex:1;min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:1px;padding:10px 0;text-align:left"><span style="font-size:15px;font-weight:500">${esc(it.name)}</span><span style="font-size:12px;color:var(--muted)">${esc(it.sub)}</span></button>${right}`;
+    const line = `<button class="ghost" data-a="toggle" data-v="${it.k}" style="flex:1;min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:1px;padding:10px 0;text-align:left"><span style="font-size:15px;font-weight:500">${esc(it.name)}</span>${it.k === 'affirm' && (S.settings.affirmation || '').trim()
+      ? `<span class="serif" style="font-size:15px;font-style:italic;line-height:1.35;color:#E9D9A8;white-space:pre-wrap">“${esc(S.settings.affirmation.trim())}”</span>`
+      : `<span style="font-size:12px;color:var(--muted)">${esc(it.sub)}</span>`}</button>${right}`;
     if (it.k === 'lessons') {
       const pu = lastPickup();
       const label = pu ? `Pick up at ${[pu.lesson && `Lesson ${pu.lesson}`, pu.page && `page ${pu.page}`, pu.para && `para ${pu.para}`].filter(Boolean).join(' · ')}` : '';
@@ -569,7 +578,7 @@ function viewSettings() {
     </div>
     <div id="techniques" class="kicker" style="font-size:12px;margin:4px 0 -8px 4px;scroll-margin-top:20px">Techniques I practice</div>
     <div class="card" style="overflow:hidden">
-      ${ITEMS.map(it => { const on = !(st.hidden || []).includes(it.k); return row(esc(it.name), '', `<button data-a="toggleItem" data-v="${it.k}" aria-label="Show ${esc(it.name)}" aria-pressed="${on}" style="width:50px;height:30px;border-radius:15px;flex:none;position:relative;border:none;padding:0;background:${on ? C.gold : C.chip};transition:background .2s"><span style="position:absolute;top:3px;left:${on ? 23 : 3}px;width:24px;height:24px;border-radius:12px;background:${on ? '#1A1608' : C.muted};transition:left .2s"></span></button>`); }).join('')}
+      ${ITEMS.map(it => { const on = !(st.hidden || []).includes(it.k); return row(esc(it.name), '', `<button data-a="toggleItem" data-v="${it.k}" aria-label="Show ${esc(it.name)}" aria-pressed="${on}" style="width:50px;height:30px;border-radius:15px;flex:none;position:relative;border:none;padding:0;background:${on ? C.gold : C.chip};transition:background .2s"><span style="position:absolute;top:3px;left:${on ? 23 : 3}px;width:24px;height:24px;border-radius:12px;background:${on ? '#1A1608' : C.muted};transition:left .2s"></span></button>`) + (it.k === 'affirm' && on ? `<div style="padding:0 16px 14px"><textarea data-i="affirmText" rows="3" maxlength="400" placeholder="Type the affirmation you are practicing…" aria-label="Your affirmation" style="width:100%;box-sizing:border-box">${esc(st.affirmation || '')}</textarea><div style="font-size:12px;color:var(--subtle);margin-top:6px">It appears on your Practice page as a reminder.</div></div>` : ''); }).join('')}
     </div>
     <p style="margin:-8px 4px 0;font-size:12px;line-height:1.5;color:var(--subtle)">Switched-off techniques are hidden from the Practice screen. Anything already logged for them is kept.</p>
     <div class="kicker" style="font-size:12px;margin:4px 0 -8px 4px">Your data</div>
@@ -896,6 +905,7 @@ document.addEventListener('input', e => {
   const i = e.target.dataset && e.target.dataset.i; if (!i) return;
   if (i === 'sleepNotes') update(curKey(), 'sleep', { notes: e.target.value }, false);
   else if (i === 'gitaNote') gitaSet({ note: e.target.value });
+  else if (i === 'affirmText') { S.settings = { ...S.settings, affirmation: e.target.value }; store(SKEY, S.settings); }
   else if (i === 'gitaRLive') { const o = OUT[Number(e.target.value)]; const t = $('#outTitle'), s = $('#outSub'); if (t) { t.textContent = o.title; t.style.color = o.tc; } if (s) s.textContent = o.sub; e.target.style.opacity = 1; e.target.style.setProperty('--fill', `${Number(e.target.value) / 3 * 100}%`); }
 });
 function backupText() {
