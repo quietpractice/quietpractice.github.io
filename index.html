@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>My Meditation Practice</title>
+<meta name="description" content="A free, private app for daily meditation practice, sleep and the virtues.">
+<meta property="og:title" content="My Meditation Practice">
+<meta property="og:description" content="A free, private app for daily meditation practice, sleep and the virtues.">
+<meta property="og:image" content="https://quietpractice.github.io/icons/icon-512.png">
+<meta property="og:url" content="https://quietpractice.github.io/">
+<meta name="theme-color" content="#0E1A36">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Meditation">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;500;600&family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=Figtree:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --navy:#0E1A36;--navy-deep:#0A1329;--card:#15244A;--card-2:#1F3160;--line:#233663;--chip:#233663;--chip-2:#1C2D58;--off:#2E4275;
+  --gold:#E2BE62;--gold-deep:#C9A24A;--ivory:#FBF5E3;--pale:#F4E3A1;--muted:#A9B4CF;--subtle:#97A3C2;--moon:#CFDAF5;--ink-gold:#1A1608;
+  --border:rgba(226,190,98,.18);
+  --serif:'Cormorant Garamond',Georgia,serif;--caps:Cinzel,'Times New Roman',serif;
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0;background:var(--navy-deep);color:var(--ivory);font-family:Figtree,system-ui,-apple-system,sans-serif;-webkit-font-smoothing:antialiased;-webkit-text-size-adjust:100%;overscroll-behavior:none}
+button,input,textarea{font:inherit;color:inherit}
+html{touch-action:manipulation}
+button,a,input,label{touch-action:manipulation}
+button{cursor:pointer;-webkit-tap-highlight-color:transparent}
+button:disabled{cursor:default}
+:focus-visible{outline:2px solid var(--pale);outline-offset:2px}
+::-webkit-scrollbar{display:none}
+textarea::placeholder{color:#8C98B8}
+input[type=time]{color-scheme:dark}
+input[type=range]{accent-color:var(--gold)}
+#app{position:fixed;inset:0;display:flex;flex-direction:column;background:radial-gradient(130% 55% at 50% 0%,#1B2D5E 0%,#0E1A36 55%,#0A1329 100%)}
+#scroll{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none;padding:calc(env(safe-area-inset-top) + 14px) 0 28px}
+.wrap{max-width:520px;margin:0 auto;padding:0 20px;display:flex;flex-direction:column;gap:18px}
+.card{background:var(--card);border:1px solid var(--border);border-radius:18px}
+.serif{font-family:var(--serif);font-weight:600}
+.caps{font-family:var(--caps)}
+.title{font-family:var(--serif);font-weight:600;font-size:32px;line-height:1.1;margin:0}
+.kicker{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.08em}
+.muted{color:var(--muted)}.subtle{color:var(--subtle)}.gold{color:var(--gold)}.moon{color:var(--moon)}
+.tnum{font-variant-numeric:tabular-nums}
+.rbtn{width:36px;height:36px;border-radius:18px;border:none;background:var(--chip);color:var(--ivory);font-size:18px;flex:none}
+.ghost{background:none;border:none;padding:0}
+.row{display:flex;align-items:center;gap:12px;padding:0 14px 0 16px;min-height:58px}
+.row+.row{border-top:1px solid var(--line)}
+.dot{width:8px;height:8px;border-radius:4px;flex:none}
+.stepper{display:flex;align-items:center;gap:4px;flex:none}
+.stepper .val{min-width:54px;text-align:center;font-family:var(--serif);font-weight:600;font-size:24px;font-variant-numeric:tabular-nums}
+.primary{border:none;border-radius:16px;padding:16px;font-size:16px;font-weight:600;letter-spacing:.02em;background:linear-gradient(180deg,#F0D383,#C9A24A);color:var(--ink-gold);box-shadow:0 6px 20px rgba(201,162,74,.25)}
+.primary:active{transform:scale(.98)}
+.primary.moonbtn{background:var(--moon);color:var(--navy);box-shadow:none}
+.chips{display:grid;gap:6px}
+.chip{border:none;border-radius:10px;padding:10px 4px;font-size:13px;font-weight:500;background:var(--chip);color:var(--ivory)}
+.chip[aria-pressed=true]{background:var(--moon);color:var(--navy)}
+.ornament{display:flex;align-items:center;gap:8px;width:150px}
+.ornament span:first-child,.ornament span:last-child{flex:1;height:1px}
+.ornament span:first-child{background:linear-gradient(90deg,transparent,rgba(226,190,98,.65))}
+.ornament span:last-child{background:linear-gradient(270deg,transparent,rgba(226,190,98,.65))}
+.ornament span:nth-child(2){width:5px;height:5px;transform:rotate(45deg);background:var(--gold)}
+.field{display:flex;flex-direction:column;gap:4px;background:var(--card-2);border-radius:12px;padding:10px 12px}
+.field input{background:transparent;border:none;font-family:var(--serif);font-weight:600;font-size:24px;padding:0;outline:none;width:100%}
+textarea{background:var(--card-2);border:1px solid rgba(226,190,98,.15);border-radius:10px;padding:10px 12px;font-size:16px;line-height:1.45;resize:none;outline:none;width:100%}
+nav#tabs{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;padding:8px 8px calc(env(safe-area-inset-bottom) + 6px);background:var(--navy-deep);border-top:1px solid rgba(226,190,98,.2)}
+nav#tabs button{border:none;background:transparent;padding:8px 0;display:flex;flex-direction:column;align-items:center;gap:6px;color:var(--muted)}
+nav#tabs button span:first-child{width:6px;height:6px;border-radius:3px;background:transparent}
+nav#tabs button span:last-child{font-size:12px;font-weight:600}
+nav#tabs button[aria-current=page]{color:var(--ivory)}
+nav#tabs button[aria-current=page] span:first-child{background:var(--gold)}
+nav#tabs button.sleep[aria-current=page] span:first-child{background:var(--moon)}
+#toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 90px);transform:translateX(-50%);background:var(--ivory);color:var(--navy);padding:10px 16px;border-radius:20px;font-size:14px;font-weight:500;white-space:nowrap;box-shadow:0 8px 24px rgba(0,0,0,.3);z-index:20;opacity:0;pointer-events:none;transition:opacity .2s}
+#toast.show{opacity:1}
+#overlay{position:fixed;inset:0;z-index:10;background:rgba(4,8,20,.72);display:flex;flex-direction:column;justify-content:flex-end}
+#overlay[hidden]{display:none}
+.sheet{background:var(--navy);border-top:1px solid rgba(226,190,98,.45);border-radius:24px 24px 0 0;max-height:80%;display:flex;flex-direction:column;width:100%;max-width:560px;margin:0 auto}
+.qitem{width:100%;display:grid;grid-template-columns:28px minmax(0,1fr) auto;gap:10px;align-items:center;text-align:left;padding:10px;border:none;border-radius:12px;background:transparent}
+.qitem[aria-current=true]{background:rgba(226,190,98,.14)}
+.slider{-webkit-appearance:none;appearance:none;width:100%;height:34px;margin:0;background:transparent;--fill:0%}
+.slider::-webkit-slider-runnable-track{height:6px;border-radius:3px;background:linear-gradient(90deg,#C9A24A,#F4D98A) 0 0/var(--fill) 100% no-repeat,#233663}
+.slider::-webkit-slider-thumb{-webkit-appearance:none;width:28px;height:28px;margin-top:-11px;border-radius:50%;background:#F4E3A1;border:2px solid #0E1A36;box-shadow:0 2px 8px rgba(0,0,0,.45)}
+.slider::-moz-range-track{height:6px;border-radius:3px;background:#233663}
+.slider::-moz-range-progress{height:6px;border-radius:3px;background:#E2BE62}
+.slider::-moz-range-thumb{width:26px;height:26px;border-radius:50%;background:#F4E3A1;border:2px solid #0E1A36}
+.preset{border:1px solid var(--border);background:#1C2D58;color:var(--ivory);border-radius:14px;padding:7px 16px;font-size:13px;font-weight:600;font-variant-numeric:tabular-nums}
+.preset[aria-pressed=true]{background:var(--gold);color:var(--ink-gold);border-color:transparent}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+</style>
+</head>
+<body>
+<div id="app">
+  <main id="scroll" aria-live="off"></main>
+  <nav id="tabs" aria-label="Sections"></nav>
+</div>
+<div id="overlay" hidden></div>
+<div id="toast" role="status"></div>
+<input type="file" id="importFile" accept="application/json,.json" class="sr" tabindex="-1" aria-hidden="true">
+<script src="app.js"></script>
+</body>
+</html>

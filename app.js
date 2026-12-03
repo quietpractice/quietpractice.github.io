@@ -1,0 +1,914 @@
+'use strict';
+/* My Meditation Practice — practice, sleep and Gita reflection. All data stays on this device (localStorage). */
+
+// ---------- helpers ----------
+const $ = s => document.querySelector(s);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const pad = n => String(n).padStart(2, '0');
+const keyOf = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const dayAt = off => { const d = new Date(); d.setHours(12, 0, 0, 0); d.setDate(d.getDate() + off); return d; };
+const parseKey = k => { const [y, m, d] = k.split('-').map(Number); return new Date(y, m - 1, d, 12); };
+const toMin = t => { const [h, m] = (t || '0:0').split(':').map(Number); return h * 60 + m; };
+const dur = (b, w) => (toMin(w) - toMin(b) + 1440) % 1440;
+const fmtHM = m => `${Math.floor(m / 60)}h ${pad(m % 60)}m`;
+const fmtClock = t => { let [h, m] = t.split(':').map(Number); const ap = h >= 12 ? 'pm' : 'am'; h = h % 12 || 12; return `${h}:${pad(m)} ${ap}`; };
+const fmtLong = d => d.toLocaleDateString([], { weekday: 'long', month: 'short', day: 'numeric' });
+const fmtShort = d => d.toLocaleDateString([], { month: 'short', day: 'numeric' });
+const load = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch (e) { return d; } };
+const store = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { toast('Could not save — storage full?'); } };
+
+// ---------- content ----------
+const ITEMS = [
+  { k: 'lessons', name: 'Lessons', sub: 'Once a day', type: 'bool', daily: true },
+  { k: 'ee', name: 'Energization Exercises', sub: 'EEs', type: 'bool' },
+  { k: 'tr', name: 'Tense & Relax', sub: 'T&R', type: 'bool', group: 'prelim', short: 'T&R' },
+  { k: 'b20', name: '20-20-20 Breathing', sub: 'Breath', type: 'bool', group: 'prelim', short: '20-20-20' },
+  { k: 'hongsau', name: 'Hong-Sau', sub: 'Minutes', type: 'mins' },
+  { k: 'aum', name: 'Aum Technique', sub: 'Minutes', type: 'mins' },
+  { k: 'mm', name: 'Maha Mudra', sub: '+9 Kriyas', type: 'bool' },
+  { k: 'kriya', name: 'Kriya', sub: 'Count', type: 'count' },
+  { k: 'k2', name: 'Kriya 2', sub: 'Y / N', type: 'bool' },
+  { k: 'k34', name: 'Kriya 3 & 4', sub: 'Y / N', type: 'bool' },
+  { k: 'jm', name: 'Jyoti Mudra', sub: '+3 Kriyas', type: 'bool' },
+  { k: 'silence', name: 'Sitting in silence', sub: 'Minutes', type: 'mins' },
+];
+
+const QUALITIES = [
+  { sa: 'Abhayam', en: 'Fearlessness', desc: 'Standing unshaken in the soul’s immortality, so that loss, criticism and the unknown cannot grip the heart.', rem: 'When fear rises, place a hand on your heart and silently affirm: “I am protected; I am Spirit.” Then take the next right step.' },
+  { sa: 'Sattva-samshuddhi', en: 'Purity of Heart', desc: 'A heart cleared of hidden motives, so that thought and action rise from goodwill rather than self-interest.', rem: 'Before speaking or acting, ask once: “What is my real motive here?”' },
+  { sa: 'Jnana-yoga-vyavasthiti', en: 'Steadfastness in Yoga', desc: 'Remaining anchored in meditation and inner wisdom through busy hours, not only in quiet ones.', rem: 'At each doorway you pass through, pause for one breath and feel the stillness of your last meditation.' },
+  { sa: 'Danam', en: 'Generosity', desc: 'Giving freely of time, attention, kindness and means, without wanting credit.', rem: 'Look for one quiet gift each day: a sincere compliment, a helping hand, your full attention.' },
+  { sa: 'Damah', en: 'Self-Control', desc: 'Mastery of the senses: impulses are noticed and chosen rather than obeyed.', rem: 'When a craving or impulse arises, wait three slow breaths before acting on it.' },
+  { sa: 'Yajna', en: 'Offering', desc: 'Performing every action as an offering to God, releasing attachment to its fruits.', rem: 'Begin each task with a silent “This is for You,” and end it with “Thank You.”' },
+  { sa: 'Svadhyaya', en: 'Self-Study', desc: 'Studying sacred teaching and applying it to your own life through honest introspection.', rem: 'Read one passage in the morning and carry a single phrase from it through the day.' },
+  { sa: 'Tapas', en: 'Self-Discipline', desc: 'Willingly accepting effort and inconvenience for the sake of spiritual growth.', rem: 'Choose one small, freely chosen discipline today, and keep it cheerfully.' },
+  { sa: 'Arjavam', en: 'Straightforwardness', desc: 'Honesty and simplicity in all dealings, without pretense or manipulation.', rem: 'Say what you mean, kindly, the first time. Notice any urge to shade the truth.' },
+  { sa: 'Ahimsa', en: 'Non-Harming', desc: 'Causing no injury in thought, word or deed, to others or to yourself.', rem: 'Catch the harsh thought before it becomes a harsh word, and send a blessing instead.' },
+  { sa: 'Satyam', en: 'Truthfulness', desc: 'Speaking and living what is true, in harmony with what is beneficial.', rem: 'Let each statement pass two gates: Is it true? Is it kind?' },
+  { sa: 'Akrodha', en: 'Freedom from Anger', desc: 'Meeting provocation with calm, seeing anger as a disturbance of your own peace.', rem: 'When heat rises, relax the jaw and shoulders and exhale slowly before you respond.' },
+  { sa: 'Tyaga', en: 'Renunciation', desc: 'Inner non-attachment: doing your best while letting go of how things turn out.', rem: 'When you finish something, consciously release the outcome: “Thy will be done.”' },
+  { sa: 'Shanti', en: 'Peacefulness', desc: 'A tranquil mind that is not swept away by events, rooted in the calm of meditation.', rem: 'Several times today, stop and listen for the silence beneath the noise.' },
+  { sa: 'Apaishunam', en: 'Not Fault-Finding', desc: 'Refraining from slander, gossip and dwelling on the faults of others.', rem: 'When you notice another’s fault, find one of their virtues before saying anything.' },
+  { sa: 'Daya Bhuteshu', en: 'Compassion for All', desc: 'Kindness and mercy toward every being, seeing the same Spirit in all.', rem: 'Silently wish each person you meet: “May you be well and at peace.”' },
+  { sa: 'Aloluptvam', en: 'Freedom from Greed', desc: 'Contentment with what you have; no grasping after possessions, food or praise.', rem: 'Before taking or buying more, ask: “Do I need this, or do I just want more?”' },
+  { sa: 'Mardavam', en: 'Gentleness', desc: 'Softness of manner and speech: strength that has no need to be harsh.', rem: 'In moments of tension, lower your voice and slow your pace.' },
+  { sa: 'Hri', en: 'Modesty', desc: 'A natural humility and conscience that shrinks from wrong action and from self-display.', rem: 'Let one good deed go unmentioned today.' },
+  { sa: 'Achapalam', en: 'Steadiness', desc: 'Freedom from restlessness and fickleness; finishing what you begin.', rem: 'When you feel the pull to check, scroll or switch tasks, return to the one thing in front of you.' },
+  { sa: 'Tejas', en: 'Spiritual Vigor', desc: 'Radiant energy and enthusiasm drawn from within, the inner fire of the soul.', rem: 'When energy flags, sit tall, breathe deeply a few times, and will fresh energy into the body.' },
+  { sa: 'Kshama', en: 'Forgiveness', desc: 'Letting go of grievances and offering others the patience you hope to receive.', rem: 'Name one person to forgive today, and silently send them goodwill.' },
+  { sa: 'Dhriti', en: 'Fortitude', desc: 'Patient endurance; steady resolve that holds through difficulty.', rem: 'When something is hard, affirm “This too I can bear,” and take one more step.' },
+  { sa: 'Shaucham', en: 'Purity', desc: 'Cleanliness of body, surroundings and mind.', rem: 'Tidy one space today, and treat it as tidying the mind as well.' },
+  { sa: 'Adroha', en: 'Freedom from Malice', desc: 'Bearing no ill will or hatred; wishing harm to no one.', rem: 'If resentment appears, pray for that person’s welfare by name.' },
+  { sa: 'Na-atimanita', en: 'Freedom from Pride', desc: 'Absence of conceit; knowing every ability as God’s gift working through you.', rem: 'When praised, inwardly say “Thank You, Lord,” and pass the credit upward.' },
+];
+const OUT = [
+  { label: 'No chance', title: 'No chance to practice', sub: 'The moment didn’t come today.', bg: '#2E4275', fg: '#FBF5E3', tc: '#C9D1E4' },
+  { label: 'Reacted', title: 'Reacted', sub: 'The old tendency won this skirmish. Tomorrow the field is new.', bg: '#8391BD', fg: '#0E1A36', tc: '#B9C3E2' },
+  { label: 'Stayed even', title: 'Stayed even', sub: 'You held your ground.', bg: '#CDA853', fg: '#1A1608', tc: '#E2BE62' },
+  { label: 'Triumphed', title: 'Triumphed', sub: 'You overcame the tendency.', bg: '#F7DC8A', fg: '#1A1608', tc: '#F7DC8A' },
+];
+const CYCLE = 14;
+// Maha Mudra counts as 9 kriyas and Jyoti Mudra as 3, added on top of the count you tap
+const MM_KRIYAS = 9, JM_KRIYAS = 3;
+const KRIYA_CYCLES = { 14: [14], 24: [24], 36: [36, 48, 60], 72: [72, 84, 96], 108: [108] };
+const kriyaBase = v => Object.keys(KRIYA_CYCLES).map(Number).find(b => KRIYA_CYCLES[b].includes(v));
+const kriyaTotal = s => (s ? (s.kriya || 0) + (s.mm ? MM_KRIYAS : 0) + (s.jm ? JM_KRIYAS : 0) : 0);
+// an item counts as done when checked, or when its value reaches its goal (default: anything above 0)
+const isDone = (it, v) => it.type === 'bool' ? !!v : v >= ((RANGES[it.k] && RANGES[it.k].goal) || 1);
+// Each counted practice is set with quick-set buttons: [stored value, button label]
+const BANDS = [[5, '<10'], [10, '10'], [15, '15'], [20, '20+']];
+const RANGES = {
+  kriya: { hint: 'Count', cols: 5, step: 12, presets: [14, 24, 36, 72, 108].map(n => [n, String(n)]) },
+  hongsau: { goal: 10, band: true, hint: 'Minutes · goal 10 or more', cols: 4, presets: BANDS },
+  aum: { goal: 10, band: true, hint: 'Minutes · goal 10 or more', cols: 4, presets: BANDS },
+  silence: { band: true, hint: 'Minutes', cols: 4, presets: BANDS },
+};
+// how a stored value reads on screen (Hong-Sau and Aum use '<10' and '20+' bands)
+const bandLabel = v => !v ? '–' : v < 10 ? '<10' : v >= 20 ? '20+' : String(v);
+const fmtSilence = (a, b) => {
+  const t = a + b; if (!t) return '0 min';
+  if (t < 10) return '<10 min';
+  return `${t}${a >= 20 || b >= 20 ? '+' : ''} min`;
+};
+const fmtVal = (k, v) => {
+  if (ITEM[k].type !== 'mins') return String(v);
+  if (!v) return '0 min';
+  if (RANGES[k].band && v < 10) return '<10 min';
+  if (RANGES[k].band && v >= 20) return '20+ min';
+  return `${v} min`;
+};
+
+// ---------- state ----------
+// Demo mode (open the link with ?demo): sample entries kept under separate keys, never touching a real record
+const DEMO = new URLSearchParams(location.search).has('demo');
+const NS = DEMO ? 'demo.' : '';
+const PKEY = NS + 'practiceLog.v1', SKEY = PKEY + '.settings', GKEY = NS + 'gitaQualities.v1';
+const emptySession = () => ({ lessons: false, ee: false, tr: false, b20: false, mm: false, hongsau: 0, kriya: 0, k2: false, k34: false, jm: false, aum: 0, silence: 0, savedAt: null });
+const emptySleep = () => ({ bed: '22:00', wake: '06:00', wakeups: 0, awake: 0, back: null, rest: null, notes: '', savedAt: null });
+const defaultSettings = () => ({ goal: 450, hidden: ['k2', 'k34'] });
+// Kriya 3 and 4 used to be separate switches; fold any saved choice into the combined one
+function normalizeSettings(st) {
+  const h = Array.isArray(st.hidden) ? st.hidden : ['k2', 'k34'];
+  if (h.includes('k3') || h.includes('k4')) {
+    const keep = h.filter(x => x !== 'k3' && x !== 'k4');
+    st.hidden = h.includes('k3') && h.includes('k4') ? [...keep, 'k34'] : keep;
+  } else st.hidden = h;
+  return st;
+}
+const shown = () => ITEMS.filter(it => !(S.settings.hidden || []).includes(it.k));
+const freshGita = () => ({ anchor: keyOf(dayAt(0)), anchorIdx: 0, entries: {} });
+
+// a fresh two weeks of sample practice, sleep and reflections, rebuilt every time the demo opens
+function seedDemo() {
+  const at = (off, h, m) => { const d = dayAt(off); d.setHours(h, m, 0, 0); return d.getTime(); };
+  const full = { ee: true, tr: true, b20: true, hongsau: 15, aum: 10, mm: true, kriya: 36, jm: true, silence: 15 };
+  const practice = {};
+  for (let off = -13; off <= 0; off++) {
+    const i = off + 13, k = keyOf(dayAt(off));
+    const am = { ...full, kriya: [36, 24, 48, 36][i % 4], hongsau: [15, 20, 15, 10][i % 4], savedAt: at(off, 6, 40) };
+    let pm = { ...full, kriya: [24, 14, 36][i % 3], hongsau: [10, 5, 15][i % 3], aum: [10, 5, 10][i % 3], silence: [10, 5, 20][i % 3], savedAt: at(off, 21, 5) };
+    if (i === 3 || i === 8) pm = { ...pm, hongsau: 5, aum: 0, mm: false, jm: false, kriya: 14, silence: 5 };
+    if (i === 1) pm = {};
+    const sleep = { bed: ['22:10', '22:30', '21:55', '22:45'][i % 4], wake: ['05:50', '06:10', '05:40', '06:20'][i % 4], wakeups: i % 3, awake: [5, 15, 10][i % 3],
+      back: ['easy', 'slow', 'easy'][i % 3], rest: ['good', 'ok', 'great', 'good'][i % 4], notes: '', savedAt: at(off, 6, 15) };
+    practice[k] = { am, pm, sleep, lessons: i % 4 !== 2 };
+    if (off === 0) practice[k] = { am, pm: {}, sleep, lessons: true };
+  }
+  practice[keyOf(dayAt(-1))].pickup = { lesson: '12', page: '3', para: '2' };
+  const entries = {};
+  [[0, 'Let go of needing credit at work.'], [3, ''], [1, ''], [2, 'Noticed the urge to correct someone, and waited.'], [0, ''], [3, ''], [2, ''],
+   [1, 'Defended my idea too strongly in a meeting.'], [2, ''], [0, ''], [3, 'Thanked a colleague publicly for work I had led.'], [2, ''], [3, ''], [2, '']]
+    .forEach(([r, note], j) => { entries[keyOf(dayAt(-19 + j))] = { q: 25, r, note }; });
+  [[2, ''], [3, 'Spoke up calmly in a hard conversation.'], [1, 'Put off a phone call I was dreading.'], [3, 'Made the call. It went better than I feared.'], [2, '']]
+    .forEach(([r, note], j) => { entries[keyOf(dayAt(-5 + j))] = { q: 0, r, note }; });
+  store(PKEY, practice);
+  store(SKEY, { goal: 450, hidden: ['k2', 'k34'] });
+  store(GKEY, { anchor: keyOf(dayAt(-5)), anchorIdx: 0, entries, starts: { 0: keyOf(dayAt(-5)) } });
+}
+if (DEMO) seedDemo();
+
+const S = {
+  tab: 'today', off: 0, session: new Date().getHours() < 14 ? 'am' : 'pm',
+  data: load(PKEY, {}),
+  settings: normalizeSettings({ ...defaultSettings(), ...load(SKEY, {}) }),
+  gita: load(GKEY, null) || freshGita(),
+  gSel: 0, picker: false, pickup: false, review: false, sheet: null,
+};
+if (!localStorage.getItem(GKEY)) store(GKEY, S.gita);
+
+const C = { pale: '#C9D1E4', ink: '#FBF5E3', muted: '#A9B4CF', gold: '#E2BE62', moon: '#CFDAF5', off: '#2E4275', chip: '#233663' };
+
+function day(k) {
+  const d = S.data[k] || {};
+  const lessons = typeof d.lessons === 'boolean' ? d.lessons : !!((d.am && d.am.lessons) || (d.pm && d.pm.lessons));
+  const sess = x => { const o = { ...emptySession(), ...x }; if (x && typeof x.k34 !== 'boolean') o.k34 = !!(x.k3 || x.k4); return o; };
+  return { am: sess(d.am), pm: sess(d.pm), sleep: { ...emptySleep(), ...d.sleep }, lessons, pickup: d.pickup || (d.lessonNo || d.lessonPages ? { lesson: d.lessonNo || '', page: d.lessonPages || '', para: '' } : null) };
+}
+function update(k, part, patch, rerender = true) {
+  const cur = day(k);
+  S.data = { ...S.data, [k]: { ...cur, [part]: { ...cur[part], ...patch } } };
+  store(PKEY, S.data);
+  if (rerender) render();
+}
+function setDaily(k, field, value, rerender = true) {
+  S.data = { ...S.data, [k]: { ...(S.data[k] || {}), ...day(k), [field]: value } };
+  store(PKEY, S.data);
+  if (rerender) render();
+}
+function setSettings(patch) { S.settings = { ...S.settings, ...patch }; store(SKEY, S.settings); render(); }
+
+let toastT;
+function toast(msg, ms = 1800) {
+  const t = $('#toast'); if (!t) return;
+  t.textContent = msg; t.classList.add('show');
+  clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), ms);
+}
+
+// ---------- animation styles ----------
+const REDUCED = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+(() => {
+  const css = `
+  .lb-petal{transform-box:view-box;transform-origin:100px 78px}
+  .lb.play .lb-petal{animation:lbOpen 1.8s cubic-bezier(.2,.8,.2,1) both;animation-delay:var(--d)}
+  @keyframes lbOpen{from{transform:scale(.12);opacity:0}to{transform:scale(1);opacity:1}}
+  .lb-rays{transform-box:view-box;transform-origin:100px 54px;animation:lbSpin 70s linear infinite}
+  .lb.play .lb-raywrap{animation:lbFade 2.4s ease-out both}
+  @keyframes lbSpin{to{transform:rotate(360deg)}}
+  @keyframes lbFade{from{opacity:0}to{opacity:1}}
+  .lb-glow,.halo-glow{transform-box:fill-box;transform-origin:center;animation:breathe 5s ease-in-out infinite}
+  @keyframes breathe{0%,100%{opacity:.55;transform:scale(1)}50%{opacity:1;transform:scale(1.1)}}
+  .lb-spark{transform-box:fill-box;transform-origin:center;opacity:0;animation:twinkle 2.8s ease-in-out infinite;animation-delay:var(--d)}
+  @keyframes twinkle{0%,100%{opacity:0;transform:scale(.3)}50%{opacity:1;transform:scale(1.15)}}
+  .celebrate{position:fixed;inset:0;z-index:30;pointer-events:none;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;background:radial-gradient(circle at 50% 55%,rgba(244,217,138,.28),rgba(14,26,54,0) 62%);animation:celFade 3.4s ease-out forwards}
+  .celebrate svg{width:min(130vw,860px);height:auto;animation:celGrow 3.4s cubic-bezier(.2,.7,.2,1) forwards}
+  .celebrate .msg{font-family:var(--caps);letter-spacing:.18em;text-transform:uppercase;font-size:13px;color:#F7DC8A;animation:celMsg 3.4s ease-out forwards}
+  @keyframes celGrow{0%{transform:scale(.12);opacity:0}20%{opacity:1}100%{transform:scale(1.2);opacity:0}}
+  @keyframes celFade{0%{opacity:0}12%{opacity:1}75%{opacity:1}100%{opacity:0}}
+  @keyframes celMsg{0%,25%{opacity:0;transform:translateY(8px)}45%,80%{opacity:1;transform:none}100%{opacity:0}}
+  .burst{position:absolute;left:50%;top:50%;width:0;height:0;pointer-events:none}
+  .burst i{position:absolute;width:6px;height:6px;margin:-3px;border-radius:50%;background:#F7DC8A;box-shadow:0 0 8px #F7DC8A;animation:spark 1s ease-out forwards}
+  @keyframes spark{to{transform:translate(var(--x),var(--y)) scale(.2);opacity:0}}
+  .shine{animation:shine 1.6s ease-out}
+  @keyframes shine{0%{text-shadow:0 0 0 rgba(247,220,138,0);transform:scale(1)}30%{text-shadow:0 0 20px rgba(247,220,138,.95);transform:scale(1.08)}100%{text-shadow:0 0 0 rgba(247,220,138,0);transform:scale(1)}}
+  @media (prefers-reduced-motion: reduce){.lb *,.halo-glow,.shine,.celebrate,.celebrate *{animation:none!important}.lb-spark{opacity:.8}}`;
+  const st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
+})();
+
+// ---------- svg art ----------
+const ART = {
+  stars: `<svg aria-hidden="true" viewBox="0 0 360 90" preserveAspectRatio="none" style="position:absolute;top:-10px;left:-20px;width:calc(100% + 40px);height:90px;pointer-events:none"><g fill="#F4E3A1"><circle cx="30" cy="18" r="1" opacity=".55"/><circle cx="72" cy="52" r=".8" opacity=".4"/><circle cx="104" cy="12" r="1.2" opacity=".5"/><circle cx="262" cy="20" r="1" opacity=".5"/><circle cx="300" cy="58" r=".8" opacity=".35"/><circle cx="334" cy="26" r="1.2" opacity=".55"/><circle cx="226" cy="64" r=".7" opacity=".3"/></g></svg>`,
+  gear: `<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/></svg>`,
+  meditator: `<svg aria-hidden="true" width="78" height="78" viewBox="0 0 120 120" fill="none" stroke="#E2BE62" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" style="position:relative;opacity:.8"><circle cx="60" cy="28" r="20" stroke-opacity=".25"/><circle cx="60" cy="28" r="27" stroke-opacity=".12" stroke-dasharray="2 5"/><circle cx="60" cy="28" r="9"/><path d="M51 40 Q60 36 69 40"/><path d="M51 40 C46 44 45 52 46 62 C47 70 48 74 50 79"/><path d="M69 40 C74 44 75 52 74 62 C73 70 72 74 70 79"/><path d="M49 45 C42 51 38 58 38 66 C38 72 36 77 33 80"/><path d="M71 45 C78 51 82 58 82 66 C82 72 84 77 87 80"/><circle cx="32" cy="81.5" r="2.4"/><circle cx="88" cy="81.5" r="2.4"/><path d="M24 87 C34 79 50 79 60 83 C70 79 86 79 96 87 C90 95 72 97 60 93 C48 97 30 95 24 87 Z"/><path d="M14 103 H106" stroke-opacity=".35"/></svg>`,
+  meditatorLit: `<svg aria-hidden="true" width="78" height="78" viewBox="0 0 120 120" fill="none" stroke="#F4D98A" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" style="position:relative;overflow:visible">
+    <defs><radialGradient id="haloG"><stop offset="0" stop-color="#F7DC8A" stop-opacity=".55"/><stop offset=".55" stop-color="#E2BE62" stop-opacity=".18"/><stop offset="1" stop-color="#E2BE62" stop-opacity="0"/></radialGradient></defs>
+    <circle class="halo-glow" cx="60" cy="28" r="36" fill="url(#haloG)" stroke="none"/>
+    <circle cx="60" cy="28" r="20" stroke-opacity=".7"/><circle cx="60" cy="28" r="27" stroke-opacity=".45" stroke-dasharray="2 5"/>
+    <circle cx="60" cy="28" r="9" fill="rgba(247,220,138,.15)"/><path d="M51 40 Q60 36 69 40"/><path d="M51 40 C46 44 45 52 46 62 C47 70 48 74 50 79"/><path d="M69 40 C74 44 75 52 74 62 C73 70 72 74 70 79"/><path d="M49 45 C42 51 38 58 38 66 C38 72 36 77 33 80"/><path d="M71 45 C78 51 82 58 82 66 C82 72 84 77 87 80"/><circle cx="32" cy="81.5" r="2.4"/><circle cx="88" cy="81.5" r="2.4"/><path d="M24 87 C34 79 50 79 60 83 C70 79 86 79 96 87 C90 95 72 97 60 93 C48 97 30 95 24 87 Z"/><path d="M14 103 H106" stroke-opacity=".5"/></svg>`,
+  lotusBloom: (w, play) => {
+    const rays = Array.from({ length: 24 }, (_, i) => { const a = i * Math.PI / 12, r1 = 30, r2 = i % 2 ? 72 : 96; return `<path d="M${(100 + r1 * Math.cos(a)).toFixed(1)} ${(54 + r1 * Math.sin(a)).toFixed(1)} L${(100 + r2 * Math.cos(a)).toFixed(1)} ${(54 + r2 * Math.sin(a)).toFixed(1)}"/>`; }).join('');
+    const petal = (d, delay, fill) => `<path class="lb-petal" style="--d:${delay}s" d="${d}" fill="${fill}"/>`;
+    const sparks = [[52, 30, 0], [150, 24, .7], [30, 58, 1.3], [172, 56, .4], [100, 2, 1.9], [76, 14, 1.1], [128, 10, 2.3]].map(([x, y, d]) => `<path class="lb-spark" style="--d:${d}s" transform="translate(${x} ${y})" d="M0 -5 L1.2 -1.2 L5 0 L1.2 1.2 L0 5 L-1.2 1.2 L-5 0 L-1.2 -1.2 Z" fill="#F7DC8A" stroke="none"/>`).join('');
+    return `<svg aria-hidden="true" class="lb${play ? ' play' : ''}" width="${w}" height="${Math.round(w * .62)}" viewBox="0 -10 200 124" fill="none" stroke="#F4D98A" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round" style="overflow:visible">
+      <defs><radialGradient id="lbG"><stop offset="0" stop-color="#F7DC8A" stop-opacity=".5"/><stop offset="1" stop-color="#F7DC8A" stop-opacity="0"/></radialGradient></defs>
+      <g class="lb-raywrap"><g class="lb-rays" stroke-opacity=".28" stroke-width="1">${rays}</g></g>
+      <circle class="lb-glow" cx="100" cy="54" r="54" fill="url(#lbG)" stroke="none"/>
+      ${petal('M100 76 C64 80 26 68 12 46 C44 46 78 58 100 76 Z', .5, 'rgba(226,190,98,.10)')}
+      ${petal('M100 76 C136 80 174 68 188 46 C156 46 122 58 100 76 Z', .5, 'rgba(226,190,98,.10)')}
+      ${petal('M100 79 C76 84 50 82 30 72 C54 68 80 70 100 79 Z', .35, 'rgba(226,190,98,.12)')}
+      ${petal('M100 79 C124 84 150 82 170 72 C146 68 120 70 100 79 Z', .35, 'rgba(226,190,98,.12)')}
+      ${petal('M100 76 C72 76 48 62 36 42 C60 44 84 56 100 76 Z', .25, 'rgba(226,190,98,.16)')}
+      ${petal('M100 76 C128 76 152 62 164 42 C140 44 116 56 100 76 Z', .25, 'rgba(226,190,98,.16)')}
+      ${petal('M100 74 C80 66 68 46 70 24 C86 32 96 52 100 74 Z', .15, 'rgba(226,190,98,.2)')}
+      ${petal('M100 74 C120 66 132 46 130 24 C114 32 104 52 100 74 Z', .15, 'rgba(226,190,98,.2)')}
+      ${petal('M100 74 C90 58 84 38 88 16 C96 32 100 52 100 74 Z', .08, 'rgba(226,190,98,.24)')}
+      ${petal('M100 74 C110 58 116 38 112 16 C104 32 100 52 100 74 Z', .08, 'rgba(226,190,98,.24)')}
+      ${petal('M100 10 C86 30 86 60 100 74 C114 60 114 30 100 10 Z', 0, 'rgba(247,220,138,.3)')}
+      <path d="M40 88 H160" stroke-opacity=".4"/><path d="M64 93 H136" stroke-opacity=".22"/>
+      ${sparks}</svg>`;
+  },
+  celebration: () => {
+    const rays = Array.from({ length: 36 }, (_, i) => { const a = i * Math.PI / 18, r2 = i % 2 ? 150 : 195; return `<path d="M${(46 * Math.cos(a)).toFixed(1)} ${(46 * Math.sin(a)).toFixed(1)} L${(r2 * Math.cos(a)).toFixed(1)} ${(r2 * Math.sin(a)).toFixed(1)}"/>`; }).join('');
+    return `<svg viewBox="-200 -200 400 400" fill="none" stroke="#F7DC8A" stroke-linecap="round" stroke-linejoin="round"><g stroke-opacity=".5" stroke-width="1.4">${rays}</g>
+      <g transform="translate(-100 -60)" stroke-width="1.6">
+        <path d="M100 76 C64 80 26 68 12 46 C44 46 78 58 100 76 Z M100 76 C136 80 174 68 188 46 C156 46 122 58 100 76 Z" fill="rgba(247,220,138,.12)"/>
+        <path d="M100 76 C72 76 48 62 36 42 C60 44 84 56 100 76 Z M100 76 C128 76 152 62 164 42 C140 44 116 56 100 76 Z" fill="rgba(247,220,138,.16)"/>
+        <path d="M100 74 C80 66 68 46 70 24 C86 32 96 52 100 74 Z M100 74 C120 66 132 46 130 24 C114 32 104 52 100 74 Z" fill="rgba(247,220,138,.2)"/>
+        <path d="M100 10 C86 30 86 60 100 74 C114 60 114 30 100 10 Z" fill="rgba(247,220,138,.32)"/>
+      </g></svg>`;
+  },
+  lotus: (w, op) => `<svg aria-hidden="true" width="${w}" height="${Math.round(w * .45)}" viewBox="0 0 200 90" fill="none" stroke="#E2BE62" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round" style="opacity:${op}"><path d="M100 10 C86 30 86 58 100 72 C114 58 114 30 100 10 Z" fill="rgba(226,190,98,.08)"/><path d="M100 72 C80 64 68 44 70 22 C86 30 96 50 100 72 Z"/><path d="M100 72 C120 64 132 44 130 22 C114 30 104 50 100 72 Z"/><path d="M100 74 C72 74 48 60 36 40 C60 42 84 54 100 74 Z" stroke-opacity=".8"/><path d="M100 74 C128 74 152 60 164 40 C140 42 116 54 100 74 Z" stroke-opacity=".8"/><path d="M100 77 C76 82 50 80 30 70 C54 66 80 68 100 77 Z" stroke-opacity=".6"/><path d="M100 77 C124 82 150 80 170 70 C146 66 120 68 100 77 Z" stroke-opacity=".6"/><path d="M44 84 H156" stroke-opacity=".35"/><path d="M68 88 H132" stroke-opacity=".2"/><circle cx="100" cy="4" r="1.2" fill="#F4E3A1" stroke="none"/></svg>`,
+  moon: `<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24"><path d="M14 3 A9 9 0 1 0 21 15 A7 7 0 1 1 14 3 Z" fill="#E2BE62" opacity=".75"/></svg>`,
+  diya: `<svg aria-hidden="true" width="44" height="44" viewBox="0 0 40 40" fill="none"><circle cx="20" cy="14" r="11" fill="rgba(247,220,138,.12)"/><path d="M20 5 C24 11 25 15 20 20 C15 15 16 11 20 5 Z" fill="#F4D98A"/><path d="M20 12 C21.5 14.5 21.5 16.5 20 18.5 C18.5 16.5 18.5 14.5 20 12 Z" fill="#FBF5E3" opacity=".8"/><path d="M8 24 C10 32 30 32 32 24 Z" stroke="#E2BE62" stroke-width="1.3" stroke-linejoin="round"/><path d="M20 20 V24" stroke="#E2BE62" stroke-width="1.2"/></svg>`,
+  battlefield: (() => {
+    const L = [[8, 74], [18, 66], [28, 78], [38, 60], [48, 70], [58, 76], [68, 64], [78, 72], [88, 68], [98, 58], [108, 74], [118, 80]];
+    const R = L.map(([x, y]) => [360 - x, y]);
+    const spears = [...L, ...R].map(([x, y]) => `<path d="M${x} 104 V${y}"/>`).join('');
+    const tips = [...L, ...R].filter(([x]) => ![38, 98, 262, 322].includes(x)).map(([x, y]) => `<path d="M${x} ${y - 4} l2 4 h-4 z"/>`).join('');
+    const shields = [6, 26, 46, 66, 86, 106, 242, 262, 282, 302, 322, 342].map(x => `<path d="M${x} 104 a6 6 0 0 1 12 0"/>`).join('');
+    const rays = [20, 40, 60, 80, 100, 120, 140, 160].map(a => { const r = a * Math.PI / 180, c = Math.cos(r), s = Math.sin(r); return `<path d="M${(180 + 58 * c).toFixed(1)} ${(104 - 58 * s).toFixed(1)} L${(180 + 70 * c).toFixed(1)} ${(104 - 70 * s).toFixed(1)}"/>`; }).join('');
+    return `<svg aria-hidden="true" viewBox="0 0 360 124" style="width:100%;height:auto;display:block;margin:-4px 0 -6px" fill="none" stroke="#E2BE62" stroke-linecap="round" stroke-linejoin="round">
+      <g fill="#F4E3A1" stroke="none"><circle cx="22" cy="14" r="1" opacity=".5"/><circle cx="64" cy="34" r=".8" opacity=".4"/><circle cx="118" cy="10" r="1.1" opacity=".5"/><circle cx="246" cy="12" r="1" opacity=".5"/><circle cx="300" cy="32" r=".8" opacity=".4"/><circle cx="342" cy="16" r="1.1" opacity=".5"/></g>
+      <path d="M128 104 A52 52 0 0 1 232 104" fill="rgba(226,190,98,.07)" stroke-opacity=".45"/>
+      <g stroke-opacity=".3">${rays}</g>
+      <path d="M0 104 H360" stroke-opacity=".4"/><path d="M24 112 H336" stroke-opacity=".18"/><path d="M70 119 H290" stroke-opacity=".1"/>
+      <g stroke-opacity=".5">${spears}${shields}</g>
+      <g fill="#E2BE62" stroke="none" opacity=".55">${tips}</g>
+      <path d="M38 60 L52 64 L38 68 Z" fill="rgba(226,190,98,.35)" stroke-opacity=".6"/><path d="M98 58 L112 62 L98 66 Z" fill="rgba(226,190,98,.35)" stroke-opacity=".6"/>
+      <path d="M322 60 L308 64 L322 68 Z" fill="rgba(226,190,98,.35)" stroke-opacity=".6"/><path d="M262 58 L248 62 L262 66 Z" fill="rgba(226,190,98,.35)" stroke-opacity=".6"/>
+      <g stroke-width="1.3">
+        <path d="M118 87 L167 91" stroke-width="1.6"/>
+        <g transform="translate(108 103) scale(1.05)" stroke-opacity=".55" stroke-width="1.3"><path d="M8 -17 C6 -20 5 -24 5 -27 L-2 -25.5 C-4 -26 -4.5 -28 -3 -29 L3 -35 L4 -38.5 L5.6 -35 C9 -31 11 -26 14 -23 C20 -22 26 -22 31 -22.5 C34 -22 35.5 -19 34.5 -16 L33 -13 L33.5 -7 L32.5 0 L30.5 0 L31 -7 L30 -13 C25 -14 18 -14 13 -14 L12.5 -7 L12.8 0 L10.8 0 L10.6 -7 L10 -14 C9 -15 8.5 -16 8 -17 Z" fill="#0E1A36"/><path d="M12 -14 L8.4 -9 L5.4 -8.2 M29 -13.4 L27.2 -7 L28.2 0 M34.5 -19 C39 -17 39.4 -10 37.2 -5.6 M6.2 -33.6 C9 -30 11 -27 13.4 -24.2"/></g>
+        <g transform="translate(98 104) scale(1.05)" stroke-width="1.3"><path d="M8 -17 C6 -20 5 -24 5 -27 L-2 -25.5 C-4 -26 -4.5 -28 -3 -29 L3 -35 L4 -38.5 L5.6 -35 C9 -31 11 -26 14 -23 C20 -22 26 -22 31 -22.5 C34 -22 35.5 -19 34.5 -16 L33 -13 L33.5 -7 L32.5 0 L30.5 0 L31 -7 L30 -13 C25 -14 18 -14 13 -14 L12.5 -7 L12.8 0 L10.8 0 L10.6 -7 L10 -14 C9 -15 8.5 -16 8 -17 Z" fill="#0E1A36"/><path d="M12 -14 L8.4 -9 L5.4 -8.2 M29 -13.4 L27.2 -7 L28.2 0 M34.5 -19 C39 -17 39.4 -10 37.2 -5.6 M6.2 -33.6 C9 -30 11 -27 13.4 -24.2"/><circle cx="0.6" cy="-30.6" r=".7" fill="#E2BE62" stroke="none"/></g>
+        <path d="M174 77 Q138 84 96 75" stroke-opacity=".7" stroke-width=".8"/>
+        <path d="M166 90 H200 L196 80 H170 Z" fill="#0E1A36"/>
+        <circle cx="182" cy="96" r="8" fill="#0E1A36"/>
+        <path d="M182 88 V104 M174 96 H190 M176.3 90.3 L187.7 101.7 M187.7 90.3 L176.3 101.7" stroke-opacity=".6" stroke-width="1"/>
+        <circle cx="175" cy="72" r="3.4" fill="#0E1A36"/><path d="M175 75.5 V80"/>
+        <circle cx="187" cy="63" r="3.4" fill="#0E1A36"/><path d="M187 66.5 V80 M187 70 L193 70"/>
+        <path d="M193 56 Q199 68 193 80"/><path d="M193 56 V80" stroke-opacity=".5" stroke-width=".8"/>
+        <path d="M198 80 V36"/><path d="M198 36 L214 41 L198 46 Z" fill="rgba(226,190,98,.45)"/>
+      </g></svg>`;
+  })(),
+};
+const ornament = `<div class="ornament" aria-hidden="true"><span></span><span></span><span></span></div>`;
+const stepper = (dec, inc, val, label, color, arg = '') => `<div class="stepper"><button class="rbtn" data-a="${dec}" data-v="${arg}" aria-label="Less ${esc(label)}">−</button><div class="val" style="color:${color || C.ink}">${val}</div><button class="rbtn" data-a="${inc}" data-v="${arg}" aria-label="More ${esc(label)}">+</button></div>`;
+const dayNav = () => `<button class="ghost" data-a="prevDay" aria-label="Previous day" style="width:32px;height:32px;color:var(--muted);font-size:17px" ${S.off <= -59 ? 'disabled' : ''}>‹</button>
+  <span>${esc(fmtLong(dayAt(S.off)))} · ${S.off === 0 ? 'Today' : S.off === -1 ? 'Yesterday' : `${-S.off} days ago`}</span>
+  <button class="ghost" data-a="nextDay" aria-label="Next day" style="width:32px;height:32px;color:var(--muted);font-size:17px;opacity:${S.off >= 0 ? .3 : 1}" ${S.off >= 0 ? 'disabled' : ''}>›</button>`;
+
+// ---------- views ----------
+// a complete day: both sessions saved, with every technique that's switched on done in each
+function isFullDay(d) {
+  const list = shown();
+  if (!list.length || !d.am.savedAt || !d.pm.savedAt) return false;
+  return ['am', 'pm'].every(p => list.every(it => isDone(it, it.daily ? d[it.k] : d[p][it.k])));
+}
+function celebrate() {
+  if (REDUCED) return;
+  const el = document.createElement('div');
+  el.className = 'celebrate'; el.setAttribute('aria-hidden', 'true');
+  el.innerHTML = ART.celebration() + '<div class="msg">A complete day of practice</div>';
+  document.body.appendChild(el);
+  setTimeout(() => el.remove(), 3600);
+}
+function triumphBurst() {
+  const t = $('#outTitle'); if (t) { t.classList.remove('shine'); void t.offsetWidth; t.classList.add('shine'); }
+  if (REDUCED) return;
+  const btn = $('[data-a="gitaR"][data-v="3"]'); if (!btn) return;
+  btn.style.position = 'relative'; btn.style.overflow = 'visible';
+  const b = document.createElement('span'); b.className = 'burst'; b.setAttribute('aria-hidden', 'true');
+  b.innerHTML = Array.from({ length: 14 }, (_, i) => { const a = i / 14 * Math.PI * 2, r = 34 + (i % 3) * 12; return `<i style="--x:${(Math.cos(a) * r).toFixed(0)}px;--y:${(Math.sin(a) * r).toFixed(0)}px"></i>`; }).join('');
+  btn.appendChild(b); setTimeout(() => b.remove(), 1100);
+}
+// the day at a glance: both sessions' progress plus kriyas, silence and sleep
+function reviewHTML(d, list) {
+  const count = s => list.filter(it => isDone(it, it.daily ? d[it.k] : s[it.k])).length;
+  const bar = (label, s) => { const n = count(s); return `<div style="display:flex;flex-direction:column;gap:6px">
+      <div style="display:flex;justify-content:space-between;font-size:12px;color:var(--muted)"><span>${label} · ${s.savedAt ? 'logged' : 'not logged'}</span><span class="tnum">${n} of ${list.length}</span></div>
+      <div style="height:4px;border-radius:2px;background:#233663;overflow:hidden"><div style="height:100%;width:${list.length ? n / list.length * 100 : 0}%;background:linear-gradient(90deg,#C9A24A,#F4D98A);border-radius:2px"></div></div></div>`; };
+  const sl = d.sleep, net = Math.max(0, dur(sl.bed, sl.wake) - sl.awake);
+  const tile = (label, val, color, extra = '') => `<div ${extra} style="display:flex;flex-direction:column;gap:2px;align-items:center;text-align:center"><span class="kicker">${label}</span>
+      <span class="serif tnum" style="font-size:24px;color:${color}">${val}</span></div>`;
+  return `<section class="card" aria-label="Review of the day" style="width:100%;padding:16px 18px;display:flex;flex-direction:column;gap:14px">
+    ${bar('Morning', d.am)}${bar('Evening', d.pm)}
+    <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;padding-top:4px;border-top:1px solid var(--line)">
+      ${tile('Kriyas', kriyaTotal(d.am) + kriyaTotal(d.pm), C.gold)}
+      <div style="display:flex;flex-direction:column;gap:2px;align-items:center;text-align:center"><span class="kicker">Silence</span>
+        <span class="serif tnum" style="font-size:24px;color:${C.gold}">${bandLabel(d.am.silence)} · ${bandLabel(d.pm.silence)}</span>
+        <span style="font-size:10px;color:var(--muted)">min · AM · PM</span></div>
+      <button class="ghost" data-a="tab" data-v="sleep" aria-label="Slept ${sl.savedAt ? fmtHM(net) : 'not logged'}, open Sleep">${tile('Slept', sl.savedAt ? `${Math.floor(net / 60)}:${pad(net % 60)}` : '–', C.moon)}</button>
+    </div>
+  </section>`;
+}
+function viewToday() {
+  const k = keyOf(dayAt(S.off)), d = day(k), cur = d[S.session];
+  const list = shown();
+  const valOf = it => it.daily ? d[it.k] : cur[it.k];
+  const sessionName = S.session === 'am' ? 'Morning' : 'Evening';
+  const status = s => s.savedAt ? 'Logged ' + new Date(s.savedAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : 'Not logged';
+  const sl = d.sleep, net = Math.max(0, dur(sl.bed, sl.wake) - sl.awake);
+  const tab = (id, label, st) => `<button data-a="session" data-v="${id}" aria-pressed="${S.session === id}" style="border:none;border-radius:10px;padding:10px 8px;font-size:15px;font-weight:600;letter-spacing:.02em;background:${S.session === id ? '#233663' : 'transparent'};color:${S.session === id ? '#F4E3A1' : C.muted};display:flex;flex-direction:column;align-items:center;gap:2px"><span>${label}</span><span style="font-size:11px;font-weight:400;opacity:.8">${st}</span></button>`;
+  const full = isFullDay(d), playBloom = full && S.bloomPlayed !== k;
+  if (full) S.bloomPlayed = k;
+  const check = (it, v, extra = '') => `<button data-a="toggle" data-v="${it.k}" aria-label="${esc(it.name)} done" aria-pressed="${!!v}" style="width:30px;height:30px;border-radius:15px;flex:none;display:flex;align-items:center;justify-content:center;border:${v ? 'none' : '1.5px solid #5A6B98'};background:${v ? C.gold : 'transparent'};color:#1A1608;font-size:15px;font-weight:700;padding:0;${extra}">${v ? '✓' : ''}</button>`;
+  const seenGroup = {};
+  const rows = list.map(it => {
+    const v = valOf(it), done = isDone(it, v);
+    if (it.group) {
+      if (seenGroup[it.group]) return '';
+      seenGroup[it.group] = true;
+      const members = list.filter(x => x.group === it.group);
+      const checks = members.map(m => `<div style="display:flex;flex-direction:column;align-items:center;gap:3px;min-width:52px">${check(m, valOf(m))}<span aria-hidden="true" style="font-size:10px;color:var(--muted);white-space:nowrap">${esc(m.short)}</span></div>`).join('');
+      return `<div class="row" role="group" aria-label="Preliminary techniques"><div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:1px;padding:10px 0"><span style="font-size:15px;font-weight:500">${members.length > 1 ? 'Preliminaries' : esc(members[0].name)}</span><span style="font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${members.map(m => esc(m.name.replace(' Breathing', ''))).join(' · ')}</span></div><div style="display:flex;gap:4px;margin-right:-6px">${checks}</div></div>`;
+    }
+    if (RANGES[it.k] && RANGES[it.k].band) {
+      const btns = RANGES[it.k].presets.map(([n, l]) => {
+        const on = v === n, under = on && !done;
+        return `<button class="preset" data-a="setNum" data-v="${it.k}:${n}" aria-pressed="${on}" aria-label="${esc(it.name)} ${l} minutes" style="width:40px;padding:7px 0;font-size:13px;${under ? 'background:#3A4E85;color:#FBF5E3;border-color:transparent' : ''}">${l}</button>`;
+      }).join('');
+      return `<div class="row" role="group" aria-label="${esc(it.name)}, minutes"><div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:1px;padding:10px 0"><span style="font-size:15px;font-weight:500;line-height:1.25">${esc(it.name)}</span><span style="font-size:12px;color:var(--muted);white-space:nowrap">${RANGES[it.k].goal ? 'Minutes · goal 10+' : 'Minutes'}</span></div><div style="display:flex;gap:4px;flex:none">${btns}</div></div>`;
+    }
+    if (it.k === 'kriya') {
+      const base = kriyaBase(v), total = kriyaTotal(cur), extra = total !== v;
+      const btns = Object.keys(KRIYA_CYCLES).map(Number).map(b => {
+        const on = base === b, label = on ? v : b, more = KRIYA_CYCLES[b].length > 1;
+        return `<button class="preset" data-a="setNum" data-v="kriya:${b}" aria-pressed="${on}" aria-label="Kriya ${label}${more ? ', tap again to add 12' : ''}" style="width:40px;padding:7px 0;font-size:13px">${label}</button>`;
+      }).join('');
+      const sub = extra ? `Total ${total}` : v && base === undefined ? `Count ${v}` : 'Count';
+      return `<div class="row" role="group" aria-label="Kriya count"><div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:1px;padding:10px 0"><span style="font-size:15px;font-weight:500;line-height:1.25">Kriya<span aria-hidden="true" style="color:var(--gold);font-weight:600;margin-left:1px">*</span></span><span style="font-size:12px;color:${extra ? C.gold : 'var(--muted)'};white-space:nowrap">${sub}</span></div><div style="display:flex;gap:4px;flex:none">${btns}</div></div>`;
+    }
+    if (it.type !== 'bool') {
+      const R = RANGES[it.k];
+      const total = it.k === 'kriya' ? kriyaTotal(cur) : v;
+      const extras = it.k === 'kriya' ? [cur.mm && `${MM_KRIYAS} MM`, cur.jm && `${JM_KRIYAS} JM`].filter(Boolean) : [];
+      const shown = it.k === 'kriya' ? String(total) : fmtVal(it.k, v);
+      const hint = extras.length ? `${v} + ${extras.join(' + ')}` : R.hint;
+      const presets = R.presets.map(([n, l]) => `<button class="preset" data-a="setNum" data-v="${it.k}:${n}" aria-pressed="${v === n}" aria-label="${esc(it.name)} ${l}${it.type === 'mins' ? ' minutes' : ''}" style="padding:8px 0">${l}</button>`).join('');
+      return `<div class="row" style="flex-direction:column;align-items:stretch;gap:6px;padding:12px 16px 14px" role="group" aria-label="${esc(it.name)}">
+        <div style="display:flex;align-items:center;gap:12px">
+          <div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:1px"><span style="font-size:15px;font-weight:500">${esc(it.name)}</span><span style="font-size:12px;color:var(--muted)">${esc(hint)}</span></div>
+          ${R.step ? `<button class="preset" data-a="stepNum" data-v="${it.k}:-${R.step}" aria-label="${esc(it.name)} minus ${R.step}" style="padding:6px 10px;font-size:12px;opacity:${v ? 1 : .35}" ${v ? '' : 'disabled'}>−${R.step}</button>` : ''}
+          <div id="val-${it.k}" class="serif tnum" style="font-size:26px;line-height:1;min-width:${R.step ? 44 : 0}px;text-align:center;color:${done ? C.gold : total ? C.pale : C.muted}">${shown}</div>
+          ${R.step ? `<button class="preset" data-a="stepNum" data-v="${it.k}:${R.step}" aria-label="${esc(it.name)} plus ${R.step}" style="padding:6px 10px;font-size:12px">+${R.step}</button>` : ''}
+        </div>
+        <div style="display:grid;grid-template-columns:repeat(${R.cols},minmax(0,1fr));gap:6px;margin-top:4px">${presets}</div>
+        ${it.k === 'kriya' ? `<button class="ghost" data-a="goTechniques" style="align-self:flex-start;padding:8px 0 0;font-size:13px;font-weight:500;color:var(--gold)">Add practice of Higher Kriya Techniques ›</button>` : ''}
+      </div>`;
+    }
+    const right = `<button data-a="toggle" data-v="${it.k}" aria-label="${esc(it.name)} done" aria-pressed="${!!v}" style="width:30px;height:30px;border-radius:15px;flex:none;display:flex;align-items:center;justify-content:center;border:${v ? 'none' : '1.5px solid #5A6B98'};background:${v ? C.gold : 'transparent'};color:#1A1608;font-size:15px;font-weight:700;margin-right:6px;padding:0">${v ? '✓' : ''}</button>`;
+    const line = `<button class="ghost" data-a="toggle" data-v="${it.k}" style="flex:1;min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:1px;padding:10px 0;text-align:left"><span style="font-size:15px;font-weight:500">${esc(it.name)}</span><span style="font-size:12px;color:var(--muted)">${esc(it.sub)}</span></button>${right}`;
+    if (it.k === 'lessons') {
+      const pu = lastPickup();
+      const label = pu ? `Pick up at ${[pu.lesson && `Lesson ${pu.lesson}`, pu.page && `page ${pu.page}`, pu.para && `para ${pu.para}`].filter(Boolean).join(' · ')}` : '';
+      return `<div class="row" style="flex-direction:column;align-items:stretch;gap:0;padding:0">
+        <div style="display:flex;align-items:center;gap:12px;padding:0 14px 0 16px;min-height:58px">${line}</div>
+        <button class="ghost" data-a="openPickup" style="align-self:flex-start;margin:-6px 0 12px 16px;padding:4px 0;font-size:13px;font-weight:500;color:var(--gold);text-align:left">${pu ? `${esc(label)} <span style="color:var(--muted);font-weight:400">· edit ›</span>` : 'Record pick-up point ›'}</button>
+      </div>`;
+    }
+    return `<div class="row">${line}</div>`;
+  }).join('');
+  return `<div class="wrap">
+    <header style="position:relative;display:flex;flex-direction:column;align-items:center;gap:8px;padding-top:2px;text-align:center">
+      ${ART.stars}
+      <button class="ghost" data-a="tab" data-v="settings" aria-label="Settings" style="position:absolute;top:0;right:-6px;width:40px;height:40px;display:flex;align-items:center;justify-content:center;color:var(--muted)">${ART.gear}</button>
+      ${full ? ART.meditatorLit : ART.meditator}
+      <h1 class="caps" style="margin:0;font-weight:500;font-size:21px;line-height:1.2;letter-spacing:.07em;color:var(--gold)">My Meditation Practice</h1>
+      ${ornament}
+      <div style="display:flex;align-items:center;gap:2px;font-size:12px;color:var(--subtle);letter-spacing:.02em">${dayNav()}</div>
+    </header>
+    <div class="card" style="display:grid;grid-template-columns:1fr 1fr;border-radius:14px;padding:4px;gap:4px">${tab('am', 'Morning', status(d.am))}${tab('pm', 'Evening', status(d.pm))}</div>
+    <div class="card" style="overflow:hidden">${rows}</div>
+    <button class="ghost" data-a="goTechniques" style="align-self:flex-start;margin:-8px 0 -4px 4px;padding:6px 0;font-size:13px;font-weight:500;color:var(--gold);text-align:left" aria-label="Add practice of Higher Kriya Techniques"><span aria-hidden="true" style="font-weight:600">* </span>Add practice of Higher Kriya Techniques ›</button>
+    <button class="primary" data-a="saveSession">${cur.savedAt ? 'Update' : 'Save'} ${sessionName.toLowerCase()} entry</button>
+    <div style="display:flex;flex-direction:column;align-items:center;gap:10px;margin-top:4px">
+      <button class="ghost" data-a="toggleReview" aria-expanded="${S.review}" style="padding:8px 12px;font-size:13px;font-weight:500;color:var(--gold)">${S.review ? 'Hide review ⌃' : 'Review my day ⌄'}</button>
+      ${S.review ? reviewHTML(d, list) : ''}
+      ${full ? `${ART.lotusBloom(230, playBloom)}<div class="caps" style="font-size:11px;letter-spacing:.2em;text-transform:uppercase;color:#F4D98A;margin-top:-6px">A complete day</div>` : ART.lotus(190, .55)}
+    </div>
+  </div>`;
+}
+
+function viewSleep() {
+  const k = keyOf(dayAt(S.off)), sl = day(k).sleep;
+  const total = dur(sl.bed, sl.wake), net = Math.max(0, total - sl.awake);
+  const pos = t => (((toMin(t) - 1200 + 1440) % 1440) / 960) * 100;
+  const left = Math.min(100, pos(sl.bed)), width = Math.min(100 - left, (total / 960) * 100);
+  const marks = Array.from({ length: sl.wakeups }, (_, i) => `<div style="position:absolute;top:-3px;bottom:-3px;width:2px;border-radius:1px;background:#0E1A36;left:${left + width * (i + 1) / (sl.wakeups + 1)}%"></div>`).join('');
+  const chips = (field, opts) => opts.map(([v, l]) => `<button class="chip" data-a="sleepPick" data-v="${field}:${v}" aria-pressed="${sl[field] === v}">${l}</button>`).join('');
+  return `<div class="wrap">
+    <header style="display:flex;flex-direction:column;gap:4px">
+      <h1 class="title" style="display:flex;align-items:center;gap:10px">Sleep ${ART.moon}</h1>
+      <div style="display:flex;align-items:center;gap:2px;font-size:12px;color:var(--subtle);margin-left:-8px">${dayNav()}</div>
+      <div style="font-size:12px;color:var(--subtle)">The night before this day</div>
+    </header>
+    <div class="card" style="padding:20px 18px;display:flex;flex-direction:column;gap:16px">
+      <div style="display:flex;align-items:baseline;justify-content:space-between;gap:8px">
+        <div class="serif tnum" style="font-size:44px;line-height:1;color:var(--moon)">${fmtHM(net)}</div>
+        <div style="font-size:12px;color:var(--muted);text-align:right">${fmtHM(total)} in bed<br>${sl.awake} min awake</div>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:6px">
+        <div style="position:relative;height:14px;border-radius:7px;background:#233663"><div style="position:absolute;top:0;bottom:0;left:${left}%;width:${width}%;border-radius:7px;background:var(--moon)"></div>${marks}</div>
+        <div class="tnum" style="display:flex;justify-content:space-between;font-size:11px;color:var(--subtle)"><span>8 pm</span><span>12 am</span><span>4 am</span><span>8 am</span><span>12 pm</span></div>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+        <label class="field"><span class="kicker">Bedtime</span><input type="time" data-c="bed" value="${sl.bed}"></label>
+        <label class="field"><span class="kicker">Woke up</span><input type="time" data-c="wake" value="${sl.wake}"></label>
+      </div>
+    </div>
+    <div class="kicker" style="font-size:12px;margin:4px 0 -8px 4px">Continuity</div>
+    <div class="card" style="overflow:hidden">
+      <div class="row"><div style="flex:1;display:flex;flex-direction:column;gap:1px"><span style="font-size:15px;font-weight:500">Times woke up</span><span style="font-size:12px;color:var(--muted)">During the night</span></div>${stepper('wakeDec', 'wakeInc', sl.wakeups, 'wake-ups')}</div>
+      <div class="row"><div style="flex:1;display:flex;flex-direction:column;gap:1px"><span style="font-size:15px;font-weight:500">Time awake</span><span style="font-size:12px;color:var(--muted)">Total, in minutes</span></div>${stepper('awakeDec', 'awakeInc', `${sl.awake} min`, 'time awake')}</div>
+      <div style="display:flex;flex-direction:column;gap:10px;padding:14px 16px;border-top:1px solid var(--line)"><span style="font-size:15px;font-weight:500">Falling back asleep</span><div class="chips" style="grid-template-columns:repeat(3,minmax(0,1fr))">${chips('back', [['easy', 'Easily'], ['slow', 'Slowly'], ['no', 'Didn’t']])}</div></div>
+      <div style="display:flex;flex-direction:column;gap:10px;padding:14px 16px;border-top:1px solid var(--line)"><span style="font-size:15px;font-weight:500">How rested on waking</span><div class="chips" style="grid-template-columns:repeat(4,minmax(0,1fr))">${chips('rest', [['low', 'Low'], ['ok', 'OK'], ['good', 'Good'], ['great', 'Great']])}</div></div>
+      <label style="padding:14px 16px;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:8px"><span style="font-size:15px;font-weight:500">Notes</span><textarea data-i="sleepNotes" rows="3" placeholder="Dreams, disturbances, what woke you…">${esc(sl.notes)}</textarea></label>
+    </div>
+    <button class="primary moonbtn" data-a="saveSleep">${sl.savedAt ? 'Update' : 'Save'} sleep entry</button>
+  </div>`;
+}
+
+function netSleep(x) { return x && x.sleep && x.sleep.savedAt ? Math.max(0, dur(x.sleep.bed, x.sleep.wake) - (x.sleep.awake || 0)) : 0; }
+
+function viewHistory() {
+  const D = S.data; let sleepSum = 0, sleepN = 0, weekKriya = 0; const bars = [], rows = [];
+  for (let i = 0; i < 14; i++) {
+    const dd = dayAt(-i), x = D[keyOf(dd)];
+    const kr = x ? kriyaTotal(x.am) + kriyaTotal(x.pm) : 0;
+    const sm = netSleep(x);
+    rows.push(`<button data-a="openDay" data-v="${-i}" style="width:100%;background:none;border:none;border-top:1px solid var(--line);text-align:left;display:grid;grid-template-columns:1.3fr .5fr .5fr .7fr .9fr;gap:6px;align-items:center;padding:12px 16px;font-size:14px">
+      <span style="font-weight:500">${i === 0 ? 'Today' : esc(dd.toLocaleDateString([], { weekday: 'short', day: 'numeric' }))}</span>
+      <span aria-label="Morning ${x && x.am && x.am.savedAt ? 'logged' : 'not logged'}" style="width:10px;height:10px;border-radius:5px;background:${x && x.am && x.am.savedAt ? C.gold : C.off}"></span>
+      <span aria-label="Evening ${x && x.pm && x.pm.savedAt ? 'logged' : 'not logged'}" style="width:10px;height:10px;border-radius:5px;background:${x && x.pm && x.pm.savedAt ? C.gold : C.off}"></span>
+      <span class="tnum gold">${kr || '–'}</span><span class="tnum moon" style="text-align:right">${sm ? fmtHM(sm) : '–'}</span></button>`);
+    if (i < 7) {
+      weekKriya += kr; if (sm) { sleepSum += sm; sleepN++; }
+      bars.unshift(`<div style="display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:6px;height:100%"><div class="tnum" style="font-size:10px;color:var(--muted)">${sm ? (sm / 60).toFixed(1) : ''}</div><div style="width:100%;max-width:26px;height:${Math.max(4, Math.min(100, sm / 600 * 100)) * .78}%;border-radius:6px;background:var(--moon);opacity:${i === 0 ? 1 : .55}"></div><div style="font-size:11px;color:var(--muted)">${esc(dd.toLocaleDateString([], { weekday: 'narrow' }))}</div></div>`);
+    }
+  }
+  return `<div class="wrap">
+    <header><div style="font-size:13px;color:var(--muted)">Last 7 days</div><h1 class="title">History</h1></header>
+    <div class="card" style="padding:18px;display:flex;flex-direction:column;gap:14px">
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+        <div><div class="kicker">Avg sleep</div><div class="serif" style="font-size:28px;color:var(--moon)">${sleepN ? fmtHM(Math.round(sleepSum / sleepN)) : '–'}</div></div>
+        <div><div class="kicker">Kriyas this week</div><div class="serif" style="font-size:28px;color:var(--gold)">${weekKriya}</div></div>
+      </div>
+      <div style="display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px;align-items:end;height:120px">${bars.join('')}</div>
+    </div>
+    <div class="card" style="overflow:hidden">
+      <div style="display:grid;grid-template-columns:1.3fr .5fr .5fr .7fr .9fr;gap:6px;padding:10px 16px;font-size:11px;color:var(--subtle);text-transform:uppercase;letter-spacing:.06em"><span>Day</span><span>AM</span><span>PM</span><span>Kriya</span><span style="text-align:right">Sleep</span></div>
+      ${rows.join('')}
+    </div>
+  </div>`;
+}
+
+function viewTrends() {
+  const D = S.data, goal = S.settings.goal;
+  const both = kk => !!(D[kk] && D[kk].am && D[kk].am.savedAt && D[kk].pm && D[kk].pm.savedAt);
+  const one = kk => !!(D[kk] && ((D[kk].am && D[kk].am.savedAt) || (D[kk].pm && D[kk].pm.savedAt)));
+  let streak = 0; for (let i = both(keyOf(dayAt(0))) ? 0 : 1; i < 400 && both(keyOf(dayAt(-i))); i++) streak++;
+  let best = 0, run = 0; for (let i = 399; i >= 0; i--) { run = both(keyOf(dayAt(-i))) ? run + 1 : 0; best = Math.max(best, run); }
+  const last = Array.from({ length: 14 }, (_, i) => { const kk = keyOf(dayAt(i - 13)); return { kk, x: D[kk] }; });
+  const g = (x, p, f) => (x && x[p] && x[p][f]) || 0;
+  const kr = last.map(({ x }) => (x ? kriyaTotal(x.am) + kriyaTotal(x.pm) : 0));
+  const si = last.map(({ x }) => g(x, 'am', 'silence') + g(x, 'pm', 'silence'));
+  const sl = last.map(({ x }) => netSleep(x));
+  const avg = a => { const f = a.filter(Boolean); return f.length ? Math.round(f.reduce((p, c) => p + c, 0) / f.length) : 0; };
+  const barRow = (arr, max, color) => arr.map(v => `<div style="height:${v ? Math.max(4, v / max * 100) : 2}%;border-radius:3px;background:${color}"></div>`).join('');
+  const sMax = Math.max(goal * 1.25, ...sl);
+  const cons = shown().map(it => {
+    let n = 0;
+    if (it.daily) last.forEach(({ kk }) => { if (day(kk)[it.k]) n++; });
+    else last.forEach(({ x }) => ['am', 'pm'].forEach(p => { const v = x && x[p] && x[p][it.k]; if (isDone(it, v || 0)) n++; }));
+    const pct = Math.round(n / (it.daily ? 14 : 28) * 100);
+    return `<div style="display:grid;grid-template-columns:120px minmax(0,1fr) 38px;gap:10px;align-items:center;font-size:13px"><span style="color:#D5DBEA">${esc(it.name.replace('Energization Exercises', 'Energization'))}</span><div style="height:6px;border-radius:3px;background:#233663;overflow:hidden"><div style="height:100%;width:${pct}%;background:var(--gold);border-radius:3px"></div></div><span class="tnum" style="text-align:right;color:var(--muted)">${pct}%</span></div>`;
+  }).join('');
+  const block = (title, right, inner) => `<div class="card" style="padding:18px;display:flex;flex-direction:column;gap:12px"><div style="display:flex;justify-content:space-between;align-items:baseline"><span style="font-size:15px;font-weight:500">${title}</span><span style="font-size:12px;color:var(--muted)">${right}</span></div>${inner}</div>`;
+  const grid14 = inner => `<div style="position:relative;display:grid;grid-template-columns:repeat(14,minmax(0,1fr));gap:4px;align-items:end;height:80px">${inner}</div>`;
+  return `<div class="wrap">
+    <header><div style="font-size:13px;color:var(--muted)">Last 14 days</div><h1 class="title">Trends</h1></header>
+    <div class="card" style="padding:18px;display:flex;flex-direction:column;gap:14px">
+      <div style="display:flex;align-items:flex-end;justify-content:space-between;gap:12px">
+        <div><div class="kicker">Current streak</div><div class="serif" style="font-size:44px;line-height:1;color:var(--gold)">${streak} <span style="font-size:18px;color:var(--muted)">${streak === 1 ? 'day' : 'days'}</span></div></div>
+        <div style="text-align:right"><div class="kicker">Best</div><div class="serif" style="font-size:24px">${best}</div></div>
+      </div>
+      <div style="display:grid;grid-template-columns:repeat(14,minmax(0,1fr));gap:4px">${last.map(({ kk }) => `<div style="aspect-ratio:1;border-radius:50%;background:${both(kk) ? C.gold : one(kk) ? '#8F7740' : C.off}"></div>`).join('')}</div>
+      <div style="display:flex;gap:14px;font-size:11px;color:var(--muted)"><span style="display:flex;align-items:center;gap:5px"><span class="dot" style="background:var(--gold)"></span>Both sessions</span><span style="display:flex;align-items:center;gap:5px"><span class="dot" style="background:#8F7740"></span>One</span><span style="display:flex;align-items:center;gap:5px"><span class="dot" style="background:${C.off}"></span>None</span></div>
+    </div>
+    ${block('Kriyas per day', `avg ${avg(kr)}`, grid14(barRow(kr, Math.max(1, ...kr), C.gold)))}
+    ${block('Silence per day', `about ${avg(si)} min a day`, grid14(barRow(si, Math.max(1, ...si), '#C9A24A')))}
+    ${block('Sleep', `goal ${fmtHM(goal)}`, grid14(`<div style="position:absolute;left:0;right:0;bottom:${goal / sMax * 100}%;border-top:1px dashed #8C98B8"></div>` + sl.map(v => `<div style="height:${v ? v / sMax * 100 : 2}%;border-radius:3px;background:var(--moon);opacity:${v >= goal ? 1 : .55}"></div>`).join('')))}
+    <div class="card" style="padding:18px;display:flex;flex-direction:column;gap:12px"><span style="font-size:15px;font-weight:500">Consistency by practice</span>${cons}</div>
+  </div>`;
+}
+
+function viewSettings() {
+  const st = S.settings;
+  const row = (title, sub, ctl) => `<div class="row"><div style="flex:1;display:flex;flex-direction:column;gap:1px"><span style="font-size:15px;font-weight:500">${title}</span>${sub ? `<span style="font-size:12px;color:var(--muted)">${sub}</span>` : ''}</div>${ctl}</div>`;
+  const btnRow = (a, label, color) => `<button data-a="${a}" style="width:100%;background:none;border:none;text-align:left;padding:16px;font-size:15px;font-weight:500;color:${color || 'var(--ivory)'}">${label}</button>`;
+  return `<div class="wrap">
+    <header style="display:flex;align-items:center;gap:8px"><button class="ghost" data-a="tab" data-v="today" aria-label="Back to practice" style="width:32px;height:40px;font-size:22px;color:var(--muted)">‹</button><h1 class="title">Settings</h1></header>
+    <div class="kicker" style="font-size:12px;margin:4px 0 -8px 4px">Goals</div>
+    <div class="card" style="overflow:hidden">
+      ${row('Sleep goal', '', stepper('goalDec', 'goalInc', `<span style="font-size:20px">${fmtHM(st.goal)}</span>`, 'sleep goal'))}
+    </div>
+    <div id="techniques" class="kicker" style="font-size:12px;margin:4px 0 -8px 4px;scroll-margin-top:20px">Techniques I practice</div>
+    <div class="card" style="overflow:hidden">
+      ${ITEMS.map(it => { const on = !(st.hidden || []).includes(it.k); return row(esc(it.name), '', `<button data-a="toggleItem" data-v="${it.k}" aria-label="Show ${esc(it.name)}" aria-pressed="${on}" style="width:50px;height:30px;border-radius:15px;flex:none;position:relative;border:none;padding:0;background:${on ? C.gold : C.chip};transition:background .2s"><span style="position:absolute;top:3px;left:${on ? 23 : 3}px;width:24px;height:24px;border-radius:12px;background:${on ? '#1A1608' : C.muted};transition:left .2s"></span></button>`); }).join('')}
+    </div>
+    <p style="margin:-8px 4px 0;font-size:12px;line-height:1.5;color:var(--subtle)">Switched-off techniques are hidden from the Practice screen. Anything already logged for them is kept.</p>
+    <div class="kicker" style="font-size:12px;margin:4px 0 -8px 4px">Your data</div>
+    <div class="card" style="overflow:hidden">
+      ${btnRow('exportData', 'Export a backup file')}
+      <div style="border-top:1px solid var(--line)">${btnRow('copyBackup', 'Copy backup <span style="color:var(--muted);font-weight:400">· paste into Notes or email</span>')}</div>
+      <div style="border-top:1px solid var(--line)">${btnRow('openRestore', 'Restore from a backup')}</div>
+      <div style="border-top:1px solid var(--line)">${btnRow('eraseData', 'Erase all entries', '#F0A58C')}</div>
+    </div>
+    <p style="margin:0 4px;font-size:12px;line-height:1.55;color:var(--subtle)">Export or copy a backup now and then, and keep it in Notes, Files or an email, so your record is safe if the app is ever removed.</p>
+    <div class="kicker" style="font-size:12px;margin:4px 0 -8px 4px">About &amp; privacy</div>
+    <section class="card" aria-label="About and privacy" style="padding:18px;display:flex;flex-direction:column;gap:14px;font-size:14px;line-height:1.55;color:#D5DBEA">
+      <div style="display:flex;flex-direction:column;gap:6px">
+        <div class="serif" style="font-size:20px;color:var(--ivory)">Your entries are private</div>
+        <ul style="margin:0;padding-left:18px;display:flex;flex-direction:column;gap:6px">
+          <li>Everything you enter stays <b style="color:var(--ivory);font-weight:600">only on this phone</b>, inside this app.</li>
+          <li>There is no account, and nothing you enter is sent anywhere. <b style="color:var(--ivory);font-weight:600">No one else can see it</b> — not even the person who shared the app with you.</li>
+          <li>Like any website, the app is loaded from the internet when you open it (GitHub hosts it; Google supplies the lettering). They can see that the app was opened, never what you enter.</li>
+          <li>A backup goes only where you choose to send or save it.</li>
+          <li>Deleting the app’s icon also deletes your entries, so keep a backup.</li>
+        </ul>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:6px;padding-top:12px;border-top:1px solid var(--line)">
+        <div class="serif" style="font-size:20px;color:var(--ivory)">About</div>
+        <p style="margin:0">A simple daily record of meditation practice, sleep, and the virtues. The 26 virtues are from Bhagavad Gita chapter 16, verses 1–3; their descriptions and “ways to remember” are plain-language summaries, not quotations from any translation.</p>
+        <p style="margin:0;color:var(--subtle);font-size:12px">Shared freely, with care, for fellow practitioners.</p>
+      </div>
+    </section>
+  </div>`;
+}
+
+function gitaModel() {
+  const g = S.gita, today = dayAt(0);
+  const since = Math.max(0, Math.round((today - parseKey(g.anchor)) / 864e5));
+  const blockN = Math.floor(since / CYCLE);
+  const idx = (g.anchorIdx + blockN) % QUALITIES.length;
+  const dayIdx = since - blockN * CYCLE, startOff = -dayIdx;
+  const sel = S.gSel >= startOff && S.gSel <= 0 ? S.gSel : 0;
+  const rOf = k => { const e = g.entries[k]; return e && e.q === idx && typeof e.r === 'number' ? e.r : null; };
+  return { idx, q: QUALITIES[idx], dayIdx, startOff, sel, rOf, selKey: keyOf(dayAt(sel)) };
+}
+
+// earliest day (as an offset from today, within the last two weeks) a virtue was already under way:
+// from its recorded start, or from the earliest reflection logged for it
+function resumeOff(i) {
+  let best = 0;
+  const st = S.gita.starts && S.gita.starts[i];
+  if (st) { const o = Math.round((parseKey(st) - dayAt(0)) / 864e5); if (o <= 0 && o > -CYCLE) best = Math.min(best, o); }
+  for (let o = -(CYCLE - 1); o < 0; o++) { const e = S.gita.entries[keyOf(dayAt(o))]; if (e && e.q === i) { best = Math.min(best, o); break; } }
+  return best;
+}
+// repair: if the current virtue was restarted after a switch, carry it back to its true first day
+function repairGita() {
+  const m = gitaModel(), off = resumeOff(m.idx);
+  if (off < m.startOff) { S.gita = { ...S.gita, anchor: keyOf(dayAt(off)), anchorIdx: m.idx }; store(GKEY, S.gita); }
+}
+function viewGita() {
+  const m = gitaModel(), { q, idx, sel, rOf, startOff } = m;
+  const tally = [0, 0, 0, 0];
+  const strip = Array.from({ length: CYCLE }, (_, i) => {
+    const off = startOff + i, date = dayAt(off), r = rOf(keyOf(date)), future = off > 0;
+    if (r !== null) tally[r]++;
+    return `<button data-a="gSel" data-v="${off}" ${future ? 'disabled' : ''} aria-pressed="${off === sel}" aria-label="${esc(fmtLong(date))}: ${r === null ? (future ? 'upcoming' : 'not recorded') : OUT[r].title}" style="aspect-ratio:1;width:100%;border-radius:50%;border:${r === null ? '1px solid #3A4E85' : 'none'};background:${r === null ? 'transparent' : OUT[r].bg};color:${r === null ? C.muted : OUT[r].fg};box-shadow:${off === sel ? '0 0 0 2px #0E1A36, 0 0 0 3.5px #F4E3A1' : 'none'};opacity:${future ? .35 : 1};padding:0;font-size:11px;font-weight:600;font-variant-numeric:tabular-nums">${date.getDate()}</button>`;
+  }).join('');
+  const r = rOf(m.selKey), e = S.gita.entries[m.selKey], note = e && e.q === idx ? (e.note || '') : '';
+  const out = r === null ? null : OUT[r];
+  const selLabel = sel === 0 ? 'Today' : sel === -1 ? 'Yesterday' : fmtLong(dayAt(sel));
+  const opts = OUT.map((o, i) => `<button data-a="gitaR" data-v="${i}" aria-pressed="${r === i}" style="border:${r === i ? '1px solid transparent' : '1px solid var(--border)'};border-radius:10px;padding:9px 2px;font-size:12px;font-weight:600;line-height:1.2;background:${r === i ? o.bg : '#1C2D58'};color:${r === i ? o.fg : C.ink}">${o.label}</button>`).join('');
+  return `<div class="wrap">
+    <header style="display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center">
+      <div class="caps" style="font-size:11px;letter-spacing:.24em;color:var(--gold);text-transform:uppercase">Bhagavad Gita</div>
+      <h1 class="title">The Inner Kurukshetra</h1>${ornament}
+    </header>
+    ${ART.battlefield}
+    <section class="card" style="padding:18px;display:flex;flex-direction:column;gap:10px">
+      <p style="margin:0;font-family:var(--serif);font-style:italic;font-weight:500;font-size:19px;line-height:1.35;color:var(--pale)">“Gathered on the holy field of Kurukshetra, eager to fight, my sons and the sons of Pandu — what did they do, O Sanjaya?”</p>
+      <div style="font-size:11px;color:var(--subtle);letter-spacing:.1em;text-transform:uppercase">Gita 1:1 · The blind king asks</div>
+      <p style="margin:0;font-size:13.5px;line-height:1.55;color:#C9D1E4">Read inwardly, the battlefield is your own body and mind. The Kurus are restless habits and desires; the Pandavas are the soul’s discriminating qualities. Each evening, ask the king’s question of yourself: today, what did they do?</p>
+    </section>
+    <section style="position:relative;overflow:hidden;background:radial-gradient(120% 80% at 50% 0%,#22366B 0%,#15244A 70%);border:1px solid rgba(226,190,98,.45);border-radius:22px;padding:18px 18px 20px;display:flex;flex-direction:column;gap:14px;box-shadow:0 10px 30px rgba(0,0,0,.25)">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:10px">
+        <div class="kicker tnum" style="letter-spacing:.1em">Virtue ${idx + 1} of 26 · Day ${m.dayIdx + 1} of ${CYCLE}</div>
+        <button data-a="openPicker" style="border:1px solid rgba(226,190,98,.4);background:transparent;color:var(--gold);border-radius:14px;padding:6px 12px;font-size:12px;font-weight:600">Change</button>
+      </div>
+      <div style="display:flex;flex-direction:column;align-items:center;gap:4px;text-align:center">
+        ${ART.diya}
+        <div class="caps" style="font-size:13px;letter-spacing:.16em;color:var(--gold)">${esc(q.sa)}</div>
+        <h2 class="serif" style="margin:0;font-size:38px;line-height:1.05">${esc(q.en)}</h2>
+      </div>
+      <p style="margin:0;font-size:15px;line-height:1.55;color:#E3E8F3;text-align:center">${esc(q.desc)}</p>
+      <div style="background:rgba(226,190,98,.08);border-left:2px solid var(--gold);border-radius:10px;padding:12px 14px;display:flex;flex-direction:column;gap:4px">
+        <div class="caps" style="font-size:10.5px;letter-spacing:.16em;color:var(--gold);text-transform:uppercase">A way to remember</div>
+        <div style="font-size:14px;line-height:1.5;color:var(--pale)">${esc(q.rem)}</div>
+      </div>
+    </section>
+    <section style="display:flex;flex-direction:column;gap:10px">
+      <div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px"><span style="font-size:13px;color:var(--muted)">Your two weeks with ${esc(q.en)}</span><span class="tnum" style="font-size:11px;color:var(--subtle)">${fmtShort(dayAt(startOff))} – ${fmtShort(dayAt(startOff + CYCLE - 1))}</span></div>
+      <div style="display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px">${strip}</div>
+      <div style="display:flex;flex-wrap:wrap;gap:6px 14px;font-size:11px;color:var(--muted)">${OUT.map(o => `<span style="display:flex;align-items:center;gap:5px"><span aria-hidden="true" style="width:9px;height:9px;border-radius:5px;background:${o.bg}"></span>${o.label}</span>`).join('')}</div>
+    </section>
+    <section class="card" style="padding:18px;display:flex;flex-direction:column;gap:14px">
+      <div><div style="font-size:12px;color:var(--muted)">${esc(selLabel)} · Reflection</div><div class="serif" style="font-size:22px;line-height:1.2">Did the moment come to practice ${esc(q.en.toLowerCase())}?</div></div>
+      <div style="display:flex;flex-direction:column;align-items:center;gap:2px;text-align:center;padding:4px 0">
+        <div id="outTitle" class="serif" style="font-size:30px;line-height:1.1;color:${out ? out.tc : C.muted}">${out ? out.title : 'Not yet recorded'}</div>
+        <div id="outSub" style="font-size:13px;color:var(--muted)">${out ? out.sub : 'Slide, or tap a choice below.'}</div>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:8px">
+        <input type="range" class="slider" min="0" max="3" step="1" value="${r === null ? 0 : r}" data-c="gitaR" data-i="gitaRLive" aria-label="Reflection for ${esc(selLabel)}" aria-valuetext="${out ? out.title : 'Not yet recorded'}" style="display:block;width:75%;margin:0 auto;--fill:${r === null ? 0 : r / 3 * 100}%;opacity:${r === null ? .5 : 1}">
+        <div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px">${opts}</div>
+      </div>
+      <label style="display:flex;flex-direction:column;gap:6px"><span style="font-size:13px;color:var(--muted)">What happened? <span style="color:#8C98B8">(optional)</span></span>
+        <textarea data-i="gitaNote" rows="3" placeholder="The situation, the pull of the old habit, what you chose…">${esc(note)}</textarea></label>
+    </section>
+    <div style="display:flex;flex-direction:column;align-items:center;gap:8px;margin-top:2px">
+      <div class="tnum" style="display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:4px 10px;font-size:12px;color:var(--subtle)">${[3, 2, 1, 0].map(i => `<span>${OUT[i].label} <span style="color:${OUT[i].tc}">${tally[i]}</span></span>`).join('')}</div>
+      <button class="ghost" data-a="tab" data-v="journal" style="padding:8px 12px;font-size:14px;font-weight:500;color:var(--gold)">Past reflections ›</button>
+      ${ART.lotus(120, .45)}
+    </div>
+  </div>`;
+}
+
+// most recent pick-up point on or before the day being viewed
+function lastPickup() {
+  for (let i = S.off; i >= S.off - 365; i--) { const p = day(keyOf(dayAt(i))).pickup; if (p) return p.lesson || p.page || p.para ? p : null; }
+  return null;
+}
+function pickupHTML() {
+  const p = lastPickup() || { lesson: '', page: '', para: '' };
+  const f = (id, label, val) => `<label style="display:flex;flex-direction:column;gap:6px;flex:1;min-width:0"><span style="font-size:12px;color:var(--muted)">${label}</span><input id="${id}" type="text" inputmode="numeric" autocomplete="off" maxlength="12" value="${esc(val)}" style="background:#1F3160;border:1px solid rgba(226,190,98,.25);border-radius:10px;padding:12px;font-size:18px;width:100%;outline:none;text-align:center"></label>`;
+  return `<div class="sheet" role="dialog" aria-modal="true" aria-label="Record pick-up point">
+    <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:18px 20px 6px">
+      <div><div class="serif" style="font-size:24px">Pick-up point</div><div style="font-size:12px;color:var(--muted)">Where to begin next time you study.</div></div>
+      <button data-a="closeSheet" aria-label="Close" class="rbtn" style="width:34px;height:34px;font-size:16px">✕</button>
+    </div>
+    <div style="display:flex;gap:10px;padding:12px 20px">${f('puLesson', 'Lesson', p.lesson)}${f('puPage', 'Page', p.page)}${f('puPara', 'Para', p.para)}</div>
+    <div style="display:flex;gap:10px;padding:8px 20px calc(env(safe-area-inset-bottom) + 22px)">
+      <button class="chip" data-a="clearPickup" style="flex:1;padding:14px">Clear</button>
+      <button class="primary" data-a="savePickup" style="flex:2;padding:14px">Save</button>
+    </div>
+  </div>`;
+}
+function backupSheetHTML() {
+  const head = (title, sub) => `<div style="display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:18px 20px 6px"><div><div class="serif" style="font-size:24px">${title}</div><div style="font-size:12px;color:var(--muted);line-height:1.45">${sub}</div></div><button data-a="closeSheet" aria-label="Close" class="rbtn" style="width:34px;height:34px;font-size:16px">✕</button></div>`;
+  const box = 'width:100%;height:140px;font-size:12px;font-family:ui-monospace,Menlo,monospace;line-height:1.35';
+  if (S.sheet === 'copy') return `<div class="sheet" role="dialog" aria-modal="true" aria-label="Copy backup">${head('Copy backup', 'Tap in the box, choose Select All, then Copy. Paste it into Notes or an email to keep it safe.')}
+    <div style="padding:10px 20px calc(env(safe-area-inset-bottom) + 22px)"><textarea id="copyBox" readonly style="${box}">${esc(backupText())}</textarea></div></div>`;
+  return `<div class="sheet" role="dialog" aria-modal="true" aria-label="Restore from a backup">${head('Restore from a backup', 'Choose a backup file, or paste a backup you copied into Notes or an email.')}
+    <div style="display:flex;flex-direction:column;gap:10px;padding:10px 20px calc(env(safe-area-inset-bottom) + 22px)">
+      <button class="chip" data-a="importData" style="padding:14px;font-size:15px">Choose a backup file</button>
+      <textarea id="pasteBox" placeholder="…or paste the backup text here" style="${box}"></textarea>
+      <button class="primary" data-a="restorePasted" style="padding:14px">Restore from pasted text</button>
+    </div></div>`;
+}
+// past reflections, newest first, grouped into each stretch spent with one virtue; notes first, no scores
+function viewJournal() {
+  const ents = Object.entries(S.gita.entries || {})
+    .filter(([, e]) => e && QUALITIES[e.q] && (typeof e.r === 'number' || (e.note || '').trim()))
+    .sort((a, b) => (a[0] < b[0] ? 1 : -1));
+  const groups = [];
+  for (const [k, e] of ents) {
+    const g = groups[groups.length - 1];
+    if (g && g.q === e.q && (parseKey(g.last) - parseKey(k)) / 864e5 < CYCLE) { g.items.push([k, e]); g.last = k; }
+    else groups.push({ q: e.q, first: k, last: k, items: [[k, e]] });
+  }
+  const dayLine = ([k, e]) => {
+    const o = typeof e.r === 'number' ? OUT[e.r] : null, note = (e.note || '').trim();
+    return `<div style="display:flex;flex-direction:column;gap:4px;padding:12px 0;border-top:1px solid var(--line)">
+      <div style="display:flex;align-items:center;gap:8px;font-size:12px;color:var(--muted)"><span>${esc(parseKey(k).toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' }))}</span>
+        ${o ? `<span aria-hidden="true" style="width:8px;height:8px;border-radius:4px;background:${o.bg}"></span><span>${o.label}</span>` : ''}</div>
+      ${note ? `<p style="margin:0;font-size:15px;line-height:1.5;color:var(--ivory);white-space:pre-wrap">${esc(note)}</p>` : ''}
+    </div>`;
+  };
+  const body = groups.length ? groups.map(g => { const q = QUALITIES[g.q], range = g.first === g.last ? fmtShort(parseKey(g.first)) : `${fmtShort(parseKey(g.last))} – ${fmtShort(parseKey(g.first))}`;
+    return `<section class="card" style="padding:16px 18px 4px">
+      <div style="display:flex;justify-content:space-between;align-items:baseline;gap:10px;padding-bottom:10px">
+        <div><div class="caps" style="font-size:11px;letter-spacing:.14em;color:var(--gold)">${esc(q.sa)}</div><h2 class="serif" style="margin:0;font-size:24px;line-height:1.15">${esc(q.en)}</h2></div>
+        <span class="tnum" style="font-size:12px;color:var(--subtle);white-space:nowrap">${range}</span></div>
+      ${g.items.map(dayLine).join('')}
+    </section>`; }).join('')
+    : `<p class="card" style="margin:0;padding:22px 18px;font-size:15px;line-height:1.55;color:var(--muted);text-align:center">Your reflections will appear here as you record them on the Virtues screen.</p>`;
+  return `<div class="wrap">
+    <header style="display:flex;align-items:center;gap:8px"><button class="ghost" data-a="tab" data-v="gita" aria-label="Back to Virtues" style="width:32px;height:40px;font-size:22px;color:var(--muted)">‹</button><h1 class="title">Past reflections</h1></header>
+    ${body}
+    <p style="margin:0 4px;font-size:12px;line-height:1.5;color:var(--subtle)">To change a reflection from the last two weeks, tap its day on the Virtues screen. These stay on this phone and are included in your backups.</p>
+  </div>`;
+}
+function pickerHTML() {
+  const { idx } = gitaModel();
+  return `<div class="sheet" role="dialog" aria-modal="true" aria-label="Choose a virtue">
+    <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:18px 20px 10px">
+      <div><div class="serif" style="font-size:24px">Choose a virtue</div><div style="font-size:12px;color:var(--muted)">A new two weeks begins today. The rest follow in order.</div></div>
+      <button data-a="closePicker" aria-label="Close" class="rbtn" style="width:34px;height:34px;font-size:16px">✕</button>
+    </div>
+    <div style="overflow-y:auto;padding:0 12px calc(env(safe-area-inset-bottom) + 24px)">
+      ${QUALITIES.map((x, i) => `<button class="qitem" data-a="pickQ" data-v="${i}" aria-current="${i === idx}"><span class="tnum" style="font-size:12px;color:var(--subtle);text-align:right">${i + 1}</span><span style="display:flex;flex-direction:column;gap:1px;min-width:0"><span style="font-size:15px;font-weight:500">${esc(x.en)}</span><span class="caps" style="font-size:11px;letter-spacing:.1em;color:var(--gold-deep)">${esc(x.sa)}</span></span><span style="font-size:11px;color:var(--gold)">${i === idx ? 'Current' : ''}</span></button>`).join('')}
+    </div>
+  </div>`;
+}
+
+// ---------- render ----------
+const VIEWS = { today: viewToday, sleep: viewSleep, gita: viewGita, journal: viewJournal, trends: viewTrends, history: viewHistory, settings: viewSettings };
+const TABS = [['today', 'Practice'], ['gita', 'Virtues'], ['sleep', 'Sleep'], ['trends', 'Trends'], ['history', 'History']];
+function render() {
+  const sc = $('#scroll'), top = sc.scrollTop;
+  sc.innerHTML = VIEWS[S.tab]();
+  sc.scrollTop = top;
+  $('#tabs').innerHTML = TABS.map(([id, l]) => `<button class="${id}" data-a="tab" data-v="${id}" ${(S.tab === 'journal' ? 'gita' : S.tab) === id ? 'aria-current="page"' : ''}><span aria-hidden="true"></span><span>${l}</span></button>`).join('');
+  const ov = $('#overlay');
+  if (S.picker || S.pickup || S.sheet) { ov.innerHTML = S.sheet ? backupSheetHTML() : S.pickup ? pickupHTML() : pickerHTML(); ov.hidden = false; } else { ov.hidden = true; ov.innerHTML = ''; }
+}
+function goTab(t) { S.tab = t; S.picker = false; S.pickup = false; S.sheet = null; render(); $('#scroll').scrollTop = 0; }
+
+// ---------- actions ----------
+const curKey = () => keyOf(dayAt(S.off));
+const ITEM = Object.fromEntries(ITEMS.map(it => [it.k, it]));
+function gitaSet(patch) {
+  const { idx, selKey } = gitaModel();
+  const prev = S.gita.entries[selKey] && S.gita.entries[selKey].q === idx ? S.gita.entries[selKey] : { note: '' };
+  S.gita = { ...S.gita, entries: { ...S.gita.entries, [selKey]: { ...prev, q: idx, ...patch } } };
+  store(GKEY, S.gita);
+}
+const A = {
+  tab: v => goTab(v),
+  session: v => { S.session = v; render(); },
+  prevDay: () => { S.off = Math.max(-59, S.off - 1); render(); },
+  nextDay: () => { S.off = Math.min(0, S.off + 1); render(); },
+  openDay: v => { S.off = Number(v); goTab('today'); },
+  toggle: k => { const d = day(curKey()); if (ITEM[k].daily) return setDaily(curKey(), k, !d[k]); update(curKey(), S.session, { [k]: !d[S.session][k] }); },
+  inc: k => { const it = ITEM[k], cur = day(curKey())[S.session]; if (it.type === 'bool') return A.toggle(k); update(curKey(), S.session, { [k]: cur[k] + (it.type === 'mins' ? 5 : 1) }); },
+  dec: k => { const it = ITEM[k], cur = day(curKey())[S.session]; update(curKey(), S.session, { [k]: Math.max(0, cur[k] - (it.type === 'mins' ? 5 : 1)) }); },
+  setNum: v => {
+    const [k, n] = v.split(':'), cur = day(curKey())[S.session][k];
+    if (k === 'kriya' && KRIYA_CYCLES[n]) {
+      const cyc = KRIYA_CYCLES[n], i = cyc.indexOf(cur);
+      update(curKey(), S.session, { kriya: i === -1 ? cyc[0] : (cyc[i + 1] || 0) });
+      // a one-time tip: shown when 36 or 72 is first picked, until the extra tap has been used
+      if (cyc.length > 1 && !S.settings.kriyaTipDone) {
+        if (i === -1) toast(`Tap ${cyc[0]} again for ${cyc[1]}, then ${cyc[2]}`, 3500);
+        else if (i === 0) { S.settings = { ...S.settings, kriyaTipDone: true }; store(SKEY, S.settings); }
+      }
+      return;
+    } update(curKey(), S.session, { [k]: cur === Number(n) ? 0 : Number(n) });
+  },
+  saveSession: () => {
+    const before = isFullDay(day(curKey()));
+    update(curKey(), S.session, { savedAt: Date.now() });
+    if (!before && isFullDay(day(curKey()))) { celebrate(); toast('A complete day of practice'); return; } toast(`${S.session === 'am' ? 'Morning' : 'Evening'} practice saved`); },
+  wakeInc: () => { const s = day(curKey()).sleep; update(curKey(), 'sleep', { wakeups: Math.min(12, s.wakeups + 1) }); },
+  wakeDec: () => { const s = day(curKey()).sleep; update(curKey(), 'sleep', { wakeups: Math.max(0, s.wakeups - 1) }); },
+  awakeInc: () => { const s = day(curKey()).sleep; update(curKey(), 'sleep', { awake: s.awake + 5 }); },
+  awakeDec: () => { const s = day(curKey()).sleep; update(curKey(), 'sleep', { awake: Math.max(0, s.awake - 5) }); },
+  sleepPick: v => { const [f, val] = v.split(':'); update(curKey(), 'sleep', { [f]: val }); },
+  saveSleep: () => { update(curKey(), 'sleep', { savedAt: Date.now() }); toast('Sleep saved'); },
+  goalInc: () => setSettings({ goal: Math.min(600, S.settings.goal + 15) }),
+  goalDec: () => setSettings({ goal: Math.max(240, S.settings.goal - 15) }),
+  goTechniques: () => { goTab('settings'); const t = $('#techniques'); if (t && t.scrollIntoView) t.scrollIntoView({ block: 'start' }); },
+  toggleItem: k => { const h = S.settings.hidden || []; setSettings({ hidden: h.includes(k) ? h.filter(x => x !== k) : [...h, k] }); },
+  gSel: v => { S.gSel = Number(v); render(); },
+  gitaR: v => {
+    const { rOf, selKey } = gitaModel(), was = rOf(selKey);
+    gitaSet({ r: Number(v) }); render();
+    if (Number(v) === 3 && was !== 3) triumphBurst();
+  },
+  openPicker: () => { S.picker = true; render(); },
+  closePicker: () => { S.picker = false; render(); },
+  exitDemo: () => { location.href = location.pathname; },
+  toggleReview: () => { S.review = !S.review; render(); const r = $('[aria-label="Review of the day"]'); if (r && r.scrollIntoView) r.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); },
+  closeSheet: () => { S.picker = false; S.pickup = false; S.sheet = null; render(); },
+  openPickup: () => { S.pickup = true; render(); const f = $('#puLesson'); if (f) f.focus(); },
+  savePickup: () => {
+    const val = id => ($('#' + id) ? $('#' + id).value.trim() : '');
+    const p = { lesson: val('puLesson'), page: val('puPage'), para: val('puPara') };
+    S.pickup = false; setDaily(curKey(), 'pickup', p);
+    toast('Pick-up point saved');
+  },
+  clearPickup: () => { S.pickup = false; setDaily(curKey(), 'pickup', { lesson: '', page: '', para: '' }); toast('Pick-up point cleared'); },
+  stepNum: v => { const [k, n] = v.split(':'), cur = day(curKey())[S.session][k]; update(curKey(), S.session, { [k]: Math.max(0, Math.min(999, cur + Number(n))) }); },
+  pickQ: v => {
+    const i = Number(v), { idx } = gitaModel();
+    S.picker = false;
+    if (i !== idx) {
+      const { startOff } = gitaModel();
+      const starts = { ...(S.gita.starts || {}), [idx]: keyOf(dayAt(startOff)) };
+      S.gita = { ...S.gita, starts };
+      const off = resumeOff(i), startKey = keyOf(dayAt(off));
+      S.gita = { ...S.gita, anchor: startKey, anchorIdx: i, starts: { ...starts, [i]: startKey } }; S.gSel = 0; store(GKEY, S.gita);
+      toast(off < 0 ? `Back to ${QUALITIES[i].en} · day ${1 - off} of ${CYCLE}` : `${QUALITIES[i].en} begins today`);
+    }
+    render(); $('#scroll').scrollTop = 0;
+  },
+  exportData: () => {
+    const name = `meditation-backup-${keyOf(new Date())}.txt`;
+    const file = new File([backupText()], name, { type: 'text/plain' });
+    if (navigator.canShare && navigator.canShare({ files: [file] })) { navigator.share({ files: [file], title: 'Meditation backup' }).catch(() => {}); return; }
+    const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = name; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  },
+  copyBackup: async () => {
+    const txt = backupText();
+    try { await navigator.clipboard.writeText(txt); toast('Backup copied — paste it into Notes or an email'); }
+    catch (e) { S.sheet = 'copy'; render(); const t = $('#copyBox'); if (t) { t.focus(); t.select(); } }
+  },
+  openRestore: () => { S.sheet = 'restore'; render(); },
+  restorePasted: () => { const t = $('#pasteBox'); if (t && t.value.trim()) restoreFrom(t.value); },
+  importData: () => { S.sheet = null; render(); $('#importFile').click(); },
+  eraseData: () => {
+    if (!confirm('Erase all practice, sleep and Gita entries on this phone? This cannot be undone.')) return;
+    S.data = {}; S.gita = freshGita(); S.gSel = 0; store(PKEY, S.data); store(GKEY, S.gita); render(); toast('All entries erased');
+  },
+};
+
+document.addEventListener('click', e => {
+  if (e.target.id === 'overlay') { A.closeSheet(); return; }
+  const el = e.target.closest('[data-a]');
+  if (!el || el.disabled || !A[el.dataset.a]) return;
+  A[el.dataset.a](el.dataset.v, el);
+});
+document.addEventListener('change', e => {
+  const c = e.target.dataset && e.target.dataset.c; if (!c) return;
+  if (c === 'bed' || c === 'wake') { if (e.target.value) update(curKey(), 'sleep', { [c]: e.target.value }); }
+  else if (c === 'gitaR') A.gitaR(e.target.value);
+});
+document.addEventListener('input', e => {
+  const i = e.target.dataset && e.target.dataset.i; if (!i) return;
+  if (i === 'sleepNotes') update(curKey(), 'sleep', { notes: e.target.value }, false);
+  else if (i === 'gitaNote') gitaSet({ note: e.target.value });
+  else if (i === 'gitaRLive') { const o = OUT[Number(e.target.value)]; const t = $('#outTitle'), s = $('#outSub'); if (t) { t.textContent = o.title; t.style.color = o.tc; } if (s) s.textContent = o.sub; e.target.style.opacity = 1; e.target.style.setProperty('--fill', `${Number(e.target.value) / 3 * 100}%`); }
+});
+function backupText() {
+  return JSON.stringify({ app: 'my-meditation-progress', v: 1, exportedAt: new Date().toISOString(), practice: S.data, settings: S.settings, gita: S.gita });
+}
+function restoreFrom(txt) {
+  let d;
+  try { const start = txt.indexOf('{'); d = JSON.parse(txt.slice(start, txt.lastIndexOf('}') + 1)); } catch (e) { d = null; }
+  if (!d || d.app !== 'my-meditation-progress' || typeof d.practice !== 'object' || !d.gita || !d.gita.anchor) { toast('That isn’t a backup from this app'); return; }
+  if (!confirm(`Replace everything on this phone with the backup from ${String(d.exportedAt || '').slice(0, 10) || 'that file'}?`)) return;
+  S.data = d.practice || {}; S.settings = normalizeSettings({ ...defaultSettings(), ...(d.settings || {}) }); S.gita = d.gita; S.gSel = 0; S.sheet = null;
+  store(PKEY, S.data); store(SKEY, S.settings); store(GKEY, S.gita); render(); toast('Backup restored');
+}
+$('#importFile').setAttribute('accept', '.txt,.json,text/plain,application/json');
+$('#importFile').addEventListener('change', async e => {
+  const f = e.target.files && e.target.files[0]; e.target.value = '';
+  if (f) restoreFrom(await f.text());
+});
+// a new day while the app sat open in the background
+let lastDay = keyOf(new Date());
+document.addEventListener('visibilitychange', () => { if (!document.hidden && keyOf(new Date()) !== lastDay) { lastDay = keyOf(new Date()); S.off = 0; S.gSel = 0; render(); } });
+
+repairGita();
+if (DEMO) {
+  const bar = document.createElement('div');
+  bar.setAttribute('role', 'note');
+  bar.style.cssText = 'display:flex;align-items:center;justify-content:center;gap:12px;padding:7px 12px;background:#E2BE62;color:#1A1608;font-size:13px;font-weight:600';
+  bar.innerHTML = '<span>Demo · sample entries only</span><button data-a="exitDemo" style="border:1px solid rgba(26,22,8,.4);background:transparent;color:#1A1608;border-radius:12px;padding:4px 10px;font-size:12px;font-weight:600;white-space:nowrap">Exit demo</button>';
+  $('#app').insertBefore(bar, $('#tabs'));
+}
+render();
+if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
