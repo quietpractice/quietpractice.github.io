@@ -127,7 +127,7 @@ const NS = DEMO ? 'demo.' : '';
 const PKEY = NS + 'practiceLog.v1', SKEY = PKEY + '.settings', GKEY = NS + 'gitaQualities.v1';
 const emptySession = () => ({ lessons: false, ee: false, tr: false, b20: false, mm: false, hongsau: 0, kriya: 0, k2: false, k34: false, jm: false, aum: 0, silence: 0, pray: false, devotion: false, savedAt: null });
 const emptySleep = () => ({ bed: '22:00', wake: '06:00', wakeups: 0, awake: 0, back: null, rest: null, notes: '', savedAt: null });
-const defaultSettings = () => ({ goal: 450, hidden: ['k2', 'k34', ...NEW_ITEMS, ...NEW_ITEMS3], items2: true, items3: true, affirmation: '' });
+const defaultSettings = () => ({ goal: 450, hidden: ['k2', 'k34', ...NEW_ITEMS, ...NEW_ITEMS3], affirmation: '' });   // (no migration flags here: see normalizeSettings)
 // Kriya 3 and 4 used to be separate switches; fold any saved choice into the combined one
 function normalizeSettings(st) {
   const h = Array.isArray(st.hidden) ? st.hidden : ['k2', 'k34'];
@@ -136,8 +136,9 @@ function normalizeSettings(st) {
     st.hidden = h.includes('k3') && h.includes('k4') ? [...keep, 'k34'] : keep;
   } else st.hidden = h;
   // settings saved before the four newer techniques existed: keep them switched off
-  if (!st.items2) { st.hidden = [...st.hidden, ...NEW_ITEMS.filter(k => !st.hidden.includes(k))]; st.items2 = true; }
-  if (!st.items3) { st.hidden = [...st.hidden, ...NEW_ITEMS3.filter(k => !st.hidden.includes(k))]; st.items3 = true; }
+  // The seven newer techniques start switched off, once per phone. ('newOff' must never come from defaultSettings,
+  // which is merged in first: an earlier version did that, so the switch-off was skipped and they all showed.)
+  if (!st.newOff) { st.hidden = [...st.hidden, ...[...NEW_ITEMS, ...NEW_ITEMS3].filter(k => !st.hidden.includes(k))]; st.newOff = true; }
   return st;
 }
 const shown = () => ITEMS.filter(it => !(S.settings.hidden || []).includes(it.k));
