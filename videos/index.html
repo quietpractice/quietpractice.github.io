@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>My Meditation Practice</title>
+<meta name="description" content="A free, simple and private way to keep track of one's daily meditation practice: three short videos.">
+<meta property="og:title" content="My Meditation Practice">
+<meta property="og:description" content="Three short videos: a tour, putting it on an iPhone, and making it one's own.">
+<meta property="og:image" content="https://quietpractice.github.io/videos/thumb.jpg">
+<meta property="og:url" content="https://quietpractice.github.io/videos/">
+<link rel="icon" href="lotus.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500&family=Cormorant+Garamond:ital,wght@0,500;1,500&family=Figtree:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: quiet, devotional, unhurried: an offering, not a sales page.
+   IDEA: the app's own title cards: night-blue ground, gold lotus, gold Cinzel lettering.
+   PICTURE: the three videos themselves, side by side like three tall cards.
+   COLOUR and TYPE: deep navy in both themes, gold #e2c06c, cream text; Cinzel titles, Cormorant italic, Figtree body.
+   LAYOUT: lotus + name, one line of welcome, the three players in a row (stacked on phones), then try it and privacy. */
+:root{color-scheme:dark;--bg:#131f41;--deep:#0b1022;--card:#1b2858;--gold:#e2c06c;--gold2:#c5a65d;--ink:#eee8da;--muted:#acb2c8;--line:rgba(226,192,108,.28)}
+:root[data-theme=light],:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:radial-gradient(120% 70% at 50% 0%,#1d2b5c 0%,var(--bg) 45%,var(--deep) 100%) fixed;color:var(--ink);font:16px/1.6 Figtree,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(28px,4vw,64px) max(5vw,16px)}
+.wrap{max-width:1180px;margin:0 auto}
+header{text-align:center;padding-bottom:8px}
+header img{width:84px;height:84px;border-radius:20px;box-shadow:0 8px 30px rgba(0,0,0,.35)}
+h1{font:500 clamp(32px,5vw,52px)/1.05 Cinzel,serif;color:var(--gold);letter-spacing:.04em;margin:18px 0 10px;text-wrap:balance}
+.lede{font:italic 500 clamp(20px,2.4vw,24px)/1.4 "Cormorant Garamond",serif;color:var(--ink);max-width:640px;margin:0 auto}
+.rule{display:flex;align-items:center;justify-content:center;gap:12px;margin:22px auto 0;color:var(--gold)}
+.rule::before,.rule::after{content:"";height:1px;width:min(120px,22vw);background:var(--gold2)}
+.vids{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(16px,2.4vw,32px);align-items:start}
+.vid{margin:0}
+.frame{background:var(--deep);border:1px solid var(--line);border-radius:22px;overflow:hidden;box-shadow:0 18px 50px rgba(0,0,0,.4)}
+video{display:block;width:100%;aspect-ratio:9/16;background:#000}
+figcaption{padding:14px 4px 0}
+h2{font:500 20px/1.25 Cinzel,serif;color:var(--gold);margin:0;letter-spacing:.03em}
+.len{color:var(--muted);font-size:14px;white-space:nowrap}
+figcaption p{margin:6px 0 0;color:var(--muted);font-size:15px}
+.try{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(16px,3vw,40px);max-width:980px;margin:0 auto}
+.panel{border-top:1px solid var(--line);padding-top:20px}
+h3{font:500 24px/1.2 "Cormorant Garamond",serif;color:var(--gold);margin:0 0 8px}
+.panel p{margin:0 0 10px}
+.panel ul{margin:0;padding-left:20px}.panel li{margin:4px 0}
+a{color:var(--gold)}a:focus-visible{outline:2px solid var(--gold);outline-offset:3px;border-radius:4px}
+.btn{display:inline-flex;align-items:center;min-height:44px;padding:0 20px;margin:6px 0 4px;border-radius:999px;background:linear-gradient(#ecd08a,#d6b25e);color:#1a1a2e;font-weight:600;text-decoration:none}
+.url{white-space:nowrap;font-weight:600}
+.small{font-size:14px;color:var(--muted)}
+footer{text-align:center;font:italic 500 19px/1.5 "Cormorant Garamond",serif;color:var(--muted);padding-bottom:48px}
+@media(max-width:760px){.vids{grid-template-columns:minmax(0,1fr);max-width:420px;margin:0 auto}.try{grid-template-columns:minmax(0,1fr)}}
+</style>
+</head>
+<body>
+<header class="band">
+  <div class="wrap">
+    <img src="lotus.png" alt="The app's gold lotus icon">
+    <h1>My Meditation Practice</h1>
+    <p class="lede">A free, simple and private way to keep track of one's daily meditation practice.</p>
+    <div class="rule" aria-hidden="true">◆</div>
+  </div>
+</header>
+
+<main>
+  <section class="band" style="padding-top:8px" aria-label="Videos">
+    <div class="wrap vids">
+      <figure class="vid">
+        <div class="frame"><video controls playsinline preload="metadata" poster="poster-demo.jpg" src="tour.mp4"></video></div>
+        <figcaption><h2>A short tour <span class="len">2:29</span></h2>
+          <p>Logging a day’s practice, the golden lotus, the Virtues page and the evening reflection, sleep and trends.</p></figcaption>
+      </figure>
+      <figure class="vid">
+        <div class="frame"><video controls playsinline preload="metadata" poster="poster-install.jpg" src="add-to-iphone.mp4"></video></div>
+        <figcaption><h2>Putting it on an iPhone <span class="len">1:08</span></h2>
+          <p>Adding the app to the Home Screen from Safari, in about a minute.</p></figcaption>
+      </figure>
+      <figure class="vid">
+        <div class="frame"><video controls playsinline preload="metadata" poster="poster-customize.jpg" src="customize.mp4"></video></div>
+        <figcaption><h2>Making it one’s own <span class="len">0:50</span></h2>
+          <p>Choosing the practices to reinforce each day, and adding a personal affirmation.</p></figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section class="band">
+    <div class="try">
+      <div class="panel">
+        <h3>Try it with sample entries</h3>
+        <p>The demo opens with sample entries already filled in, so every page can be explored.</p>
+        <a class="btn" href="https://quietpractice.github.io/?demo">Open the demo</a>
+        <p class="small">quietpractice.github.io/?demo · best opened in Safari on an iPhone</p>
+        <p>To start a personal record, open <a class="url" href="https://quietpractice.github.io">quietpractice.github.io</a> instead.</p>
+      </div>
+      <div class="panel">
+        <h3>Private by design</h3>
+        <ul>
+          <li>No accounts and no ads.</li>
+          <li>Nothing is collected; everything stays on the person’s own phone.</li>
+          <li>It only names the techniques and never describes them.</li>
+          <li>Free, and offered gladly to be used, changed or set aside.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+</main>
+<footer class="band">Offered with gratitude.</footer>
+</body>
+</html>
