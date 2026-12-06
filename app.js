@@ -867,7 +867,8 @@ const A = {
   openPicker: () => { S.picker = true; render(); },
   closePicker: () => { S.picker = false; render(); },
   exitDemo: () => { location.href = location.pathname; },
-  toggleReview: () => { S.review = !S.review; render(); const r = $('[aria-label="Review of the day"]'); if (r && r.scrollIntoView) r.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); },
+  // opening the review brings it up near the top of the screen, so it isn't left hidden at the bottom edge
+  toggleReview: () => { S.review = !S.review; render(); const b = $('[data-a="toggleReview"]'); if (S.review && b && b.scrollIntoView) b.scrollIntoView({ block: 'start', behavior: 'smooth' }); },
   closeSheet: () => { S.picker = false; S.pickup = false; S.sheet = null; render(); },
   openPickup: () => { S.pickup = true; render(); const f = $('#puLesson'); if (f) f.focus(); },
   savePickup: () => {
