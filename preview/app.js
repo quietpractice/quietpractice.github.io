@@ -19,10 +19,11 @@ const store = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } ca
 
 // ---------- content ----------
 const ITEMS = [
-  { k: 'lessons', name: 'Lessons', sub: 'At least once today', type: 'bool', daily: true },
-  { k: 'sgita', name: 'Study · Bhagavad Gita', sub: 'At least once today', type: 'bool', daily: true, group: 'study', short: 'Gita', tname: 'Gita study' },
-  { k: 'sscoc', name: 'Study · Second Coming of Christ', sub: 'At least once today', type: 'bool', daily: true, group: 'study', short: 'SCOC', tname: 'SCOC study' },
-  { k: 'sother', name: 'Study · Other scripture', sub: 'At least once today', type: 'bool', daily: true, group: 'study', short: 'Other', tname: 'Other study' },
+  { k: 'lessons', name: 'Lessons', sub: 'At least once today', type: 'bool', daily: true, reading: true },
+  { k: 'sgita', name: 'Bhagavad Gita', sub: 'At least once today', type: 'bool', daily: true, reading: true, tname: 'Gita' },
+  { k: 'sscoc', name: 'The Second Coming of Christ', sub: 'At least once today', type: 'bool', daily: true, reading: true, tname: 'SCOC' },
+  // "Other" reads as whatever the person types in Settings, e.g. Autobiography of a Yogi
+  { k: 'sother', get name() { return ((S && S.settings.otherTitle) || '').trim() || 'Other reading'; }, sub: 'At least once today', type: 'bool', daily: true, reading: true, get tname() { return this.name; } },
   { k: 'ee', name: 'Energization Exercises', sub: 'EEs', type: 'bool' },
   { k: 'tr', name: 'Tense & Relax', sub: 'T&R', type: 'bool', group: 'prelim', short: 'T&R' },
   { k: 'b20', name: '20-20-20 Breathing', sub: 'Breath', type: 'bool', group: 'prelim', short: '20-20-20' },
@@ -42,20 +43,26 @@ const ITEMS = [
 const NEW_ITEMS = ['pray', 'devotion', 'healing', 'affirm'];   // added Dec 2026: start switched off
 const NEW_ITEMS3 = ['sgita', 'sscoc', 'sother'];                // scriptural study, added Dec 2026: start switched off
 // rows that combine several switches; an "any" group counts as done when any one of its switches is ticked
-const GROUPS = { prelim: { title: 'Preliminaries', any: false }, study: { title: 'Scriptural study', sub: 'At least once today', any: true } };
+const GROUPS = { prelim: { title: 'Preliminaries', any: false } };
+// reading & study: each has its own pick-up point, and a goal of every day (part of a complete day) or once a week (not)
+const PU = { lessons: [['lesson', 'Lesson'], ['page', 'Page'], ['para', 'Para']], sgita: [['ch', 'Chapter'], ['verse', 'Verse'], ['page', 'Page']],
+  sscoc: [['disc', 'Discourse'], ['page', 'Page'], ['para', 'Para']], sother: [['ch', 'Chapter'], ['page', 'Page'], ['para', 'Para']] };
+const puField = k => k === 'lessons' ? 'pickup' : 'pickup_' + k;
+const readGoal = k => ((S.settings.readGoal || {})[k]) || (k === 'lessons' ? 'daily' : 'weekly');
+const isWeeklyRead = it => it.reading && readGoal(it.k) === 'weekly';
 // the things a day is measured by: each technique, with an "any" group counted once.
-// kind: 'daily' (once a day by nature), 'once' (set to once a day in Settings: either session counts),
-// 'twice' (needed in the morning AND in the evening; a missed morning can't be made up in the evening)
-const isOnce = it => !it.daily && (S.settings.once || []).includes(it.k);
+// kind: 'daily' (once a day: either session), 'twice' (needed in the morning AND in the evening; a missed morning
+// can't be made up in the evening). Readings with a weekly goal aren't part of a complete day.
 const unitLabel = it => (it.tname || it.name) + (RANGES[it.k] && RANGES[it.k].goal ? ` ${RANGES[it.k].goal}+ min` : '');
 function units(list) {
   const out = [], seen = {};
   list.forEach(it => {
+    if (isWeeklyRead(it)) return;
     if (it.group && GROUPS[it.group].any) {
       if (seen[it.group]) return; seen[it.group] = true;
       const ms = list.filter(x => x.group === it.group);
       out.push({ label: GROUPS[it.group].title, kind: 'daily', done: get => ms.some(m => isDone(m, get(m))) });
-    } else out.push({ label: unitLabel(it), kind: it.daily ? 'daily' : isOnce(it) ? 'once' : 'twice', done: get => isDone(it, get(it)) });
+    } else out.push({ label: unitLabel(it), kind: it.daily ? 'daily' : 'twice', done: get => isDone(it, get(it)) });
   });
   return out;
 }
@@ -134,7 +141,7 @@ const NS = (PREVIEW ? 'preview.' : '') + (DEMO ? 'demo.' : '');
 const PKEY = NS + 'practiceLog.v1', SKEY = PKEY + '.settings', GKEY = NS + 'gitaQualities.v1';
 const emptySession = () => ({ lessons: false, ee: false, tr: false, b20: false, mm: false, hongsau: 0, kriya: 0, k2: false, k34: false, jm: false, aum: 0, silence: 0, pray: false, devotion: false, savedAt: null });
 const emptySleep = () => ({ bed: '22:00', wake: '06:00', wakeups: 0, awake: 0, back: null, rest: null, notes: '', savedAt: null });
-const defaultSettings = () => ({ goal: 450, hidden: ['k2', 'k34', ...NEW_ITEMS, ...NEW_ITEMS3], affirmation: '', once: [], longOn: false, fastOn: false });   // (no migration flags here: see normalizeSettings)
+const defaultSettings = () => ({ goal: 450, hidden: ['k2', 'k34', ...NEW_ITEMS, ...NEW_ITEMS3], affirmation: '', readGoal: {}, otherTitle: '', longOn: false, fastOn: false });   // (no migration flags here: see normalizeSettings)
 // Kriya 3 and 4 used to be separate switches; fold any saved choice into the combined one
 function normalizeSettings(st) {
   const h = Array.isArray(st.hidden) ? st.hidden : ['k2', 'k34'];
@@ -191,8 +198,10 @@ function seedDemo() {
   [[2, ''], [3, 'Spoke up calmly in a hard conversation.'], [1, 'Put off a phone call I was dreading.'], [3, 'Made the call. It went better than I feared.'], [2, '']]
     .forEach(([r, note], j) => { entries[keyOf(dayAt(-5 + j))] = { q: 0, r, note }; });
   practice[keyOf(dayAt(-dayAt(0).getDay()))].long = 6;               // this week's long meditation, on Sunday
+  [-1, -4].forEach(o => { const kk = keyOf(dayAt(o)); if (practice[kk]) practice[kk].sother = true; });
+  practice[keyOf(dayAt(-1))].pickup_sother = { ch: '26', page: '', para: '' };
   store(PKEY, practice);
-  store(SKEY, { goal: 450, hidden: ['k2', 'k34'], longOn: true, fastOn: true });
+  store(SKEY, { goal: 450, hidden: ['k2', 'k34', ...NEW_ITEMS, 'sgita', 'sscoc'], newOff: true, otherTitle: 'Autobiography of a Yogi', longOn: true, fastOn: true });
   store(GKEY, { anchor: keyOf(dayAt(-5)), anchorIdx: 0, entries, starts: { 0: keyOf(dayAt(-5)) } });
 }
 if (DEMO) seedDemo();
@@ -390,10 +399,16 @@ function triumphBurst() {
 }
 // this week (Sunday to Saturday): long meditation in hours, and fasting; saved as soon as they're tapped
 const LONG_HOURS = [3, 4, 5, 6, 8];
+const weekKeys = k => { const base = parseKey(k), today = keyOf(dayAt(0)); return Array.from({ length: 7 }, (_, i) => { const x = new Date(base); x.setDate(base.getDate() - base.getDay() + i); return keyOf(x); }).filter(kk => kk <= today); };
+const weekReads = rk => weekKeys(curKey()).filter(kk => day(kk)[rk]);
+function readSub(rk) {
+  if (!isWeeklyRead(ITEM[rk])) return 'Every day';
+  const days = weekReads(rk), today = keyOf(dayAt(0));
+  return days.length ? `This week: ${days.map(kk => kk === today ? 'today' : parseKey(kk).toLocaleDateString([], { weekday: 'short' })).join(', ')} ✓` : 'Weekly · not yet this week';
+}
 function weekHTML(k) {
   const st = S.settings; if (!st.longOn && !st.fastOn) return '';
-  const base = parseKey(k), today = keyOf(dayAt(0)), d = day(k);
-  const keys = Array.from({ length: 7 }, (_, i) => { const x = new Date(base); x.setDate(base.getDate() - base.getDay() + i); return keyOf(x); }).filter(kk => kk <= today);
+  const today = keyOf(dayAt(0)), d = day(k), keys = weekKeys(k);
   const wd = kk => kk === today ? 'today' : parseKey(kk).toLocaleDateString([], { weekday: 'long' });
   const When = kk => { const w = wd(kk); return w[0].toUpperCase() + w.slice(1); };
   const rows = [];
@@ -497,13 +512,13 @@ function viewToday() {
     const right = `<button data-a="toggle" data-v="${it.k}" aria-label="${esc(it.name)} done" aria-pressed="${!!v}" style="width:30px;height:30px;border-radius:15px;flex:none;display:flex;align-items:center;justify-content:center;border:${v ? 'none' : '1.5px solid #5A6B98'};background:${v ? C.gold : 'transparent'};color:#1A1608;font-size:15px;font-weight:700;margin-right:6px;padding:0">${v ? '✓' : ''}</button>`;
     const line = `<button class="ghost" data-a="toggle" data-v="${it.k}" style="flex:1;min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:1px;padding:10px 0;text-align:left"><span style="font-size:15px;font-weight:500">${esc(it.name)}${it.k === 'affirm' ? '<span style="font-size:13px;font-weight:400;color:var(--muted)"> · 3× or more, loud to soft</span>' : ''}</span>${it.k === 'affirm' && (S.settings.affirmation || '').trim()
       ? `<span class="serif" style="font-size:15px;font-style:italic;line-height:1.35;color:#E9D9A8;white-space:pre-wrap">“${esc(S.settings.affirmation.trim())}”</span>`
-      : `<span style="font-size:12px;color:var(--muted)">${esc(it.sub)}</span>`}</button>${right}`;
-    if (it.k === 'lessons') {
-      const pu = lastPickup();
-      const label = pu ? `Pick up at ${[pu.lesson && `Lesson ${pu.lesson}`, pu.page && `page ${pu.page}`, pu.para && `para ${pu.para}`].filter(Boolean).join(' · ')}` : '';
+      : `<span style="font-size:12px;color:${it.reading && isWeeklyRead(it) && weekReads(it.k).length ? C.gold : 'var(--muted)'}">${esc(it.reading ? readSub(it.k) : it.sub)}</span>`}</button>${right}`;
+    if (it.reading) {
+      const pu = lastPickup(it.k);
+      const label = pu ? `Pick up at ${pickupLabel(it.k, pu)}` : '';
       return `<div class="row" style="flex-direction:column;align-items:stretch;gap:0;padding:0">
         <div style="display:flex;align-items:center;gap:12px;padding:0 14px 0 16px;min-height:58px">${line}</div>
-        <button class="ghost" data-a="openPickup" style="align-self:flex-start;margin:-6px 0 12px 16px;padding:4px 0;font-size:13px;font-weight:500;color:var(--gold);text-align:left">${pu ? `${esc(label)} <span style="color:var(--muted);font-weight:400">· edit ›</span>` : 'Record pick-up point ›'}</button>
+        <button class="ghost" data-a="openPickup" data-v="${it.k}" style="align-self:flex-start;margin:-6px 0 12px 16px;padding:4px 0;font-size:13px;font-weight:500;color:var(--gold);text-align:left">${pu ? `${esc(label)} <span style="color:var(--muted);font-weight:400">· edit ›</span>` : 'Record pick-up point ›'}</button>
       </div>`;
     }
     return `<div class="row">${line}</div>`;
@@ -621,9 +636,8 @@ function viewTrends() {
   const cons = shown().map(it => {
     let n = 0;
     if (it.daily) last.forEach(({ kk }) => { if (day(kk)[it.k]) n++; });
-    else if (isOnce(it)) last.forEach(({ kk }) => { const dd = day(kk); if (isDone(it, dd.am[it.k]) || isDone(it, dd.pm[it.k])) n++; });
     else last.forEach(({ x }) => ['am', 'pm'].forEach(p => { const v = x && x[p] && x[p][it.k]; if (isDone(it, v || 0)) n++; }));
-    const pct = Math.round(n / (it.daily || isOnce(it) ? 14 : 28) * 100);
+    const pct = Math.round(n / (it.daily ? 14 : 28) * 100);
     return `<div style="display:grid;grid-template-columns:120px minmax(0,1fr) 38px;gap:10px;align-items:center;font-size:13px"><span style="color:#D5DBEA">${esc(it.tname || it.name.replace('Energization Exercises', 'Energization'))}</span><div style="height:6px;border-radius:3px;background:#233663;overflow:hidden"><div style="height:100%;width:${pct}%;background:var(--gold);border-radius:3px"></div></div><span class="tnum" style="text-align:right;color:var(--muted)">${pct}%</span></div>`;
   }).join('');
   const block = (title, right, inner) => `<div class="card" style="padding:18px;display:flex;flex-direction:column;gap:12px"><div style="display:flex;justify-content:space-between;align-items:baseline"><span style="font-size:15px;font-weight:500">${title}</span><span style="font-size:12px;color:var(--muted)">${right}</span></div>${inner}</div>`;
@@ -648,25 +662,33 @@ function viewTrends() {
 function viewSettings() {
   const st = S.settings;
   const row = (title, sub, ctl) => `<div class="row"><div style="flex:1;display:flex;flex-direction:column;gap:1px"><span style="font-size:15px;font-weight:500">${title}</span>${sub ? `<span style="font-size:12px;color:var(--muted)">${sub}</span>` : ''}</div>${ctl}</div>`;
+  const sw = (a, v, nm, on) => `<button data-a="${a}" data-v="${v}" aria-label="Show ${esc(nm)}" aria-pressed="${on}" style="width:50px;height:30px;border-radius:15px;flex:none;position:relative;border:none;padding:0;background:${on ? C.gold : C.chip};transition:background .2s"><span style="position:absolute;top:3px;left:${on ? 23 : 3}px;width:24px;height:24px;border-radius:12px;background:${on ? '#1A1608' : C.muted};transition:left .2s"></span></button>`;
   const btnRow = (a, label, color) => `<button data-a="${a}" style="width:100%;background:none;border:none;text-align:left;padding:16px;font-size:15px;font-weight:500;color:${color || 'var(--ivory)'}">${label}</button>`;
   return `<div class="wrap">
     <header style="display:flex;align-items:center;gap:8px"><button class="ghost" data-a="tab" data-v="today" aria-label="Back to practice" style="width:32px;height:40px;font-size:22px;color:var(--muted)">‹</button><h1 class="title">Settings</h1></header>
-    <div class="kicker" style="font-size:12px;margin:4px 0 -8px 4px">Goals</div>
+    <div id="techniques" class="kicker" style="font-size:12px;margin:4px 0 -8px 4px;scroll-margin-top:20px">Techniques I practice</div>
+    <div class="card" style="overflow:hidden">
+      ${ITEMS.filter(it => !it.reading).map(it => { const nm = it.name, on = !(st.hidden || []).includes(it.k);
+        return row(esc(nm), '', sw('toggleItem', it.k, nm, on)) + (it.k === 'affirm' && on ? `<div style="padding:0 16px 14px"><textarea data-i="affirmText" rows="3" maxlength="400" placeholder="Type the affirmation you are practicing…" aria-label="Your affirmation" style="width:100%;box-sizing:border-box">${esc(st.affirmation || '')}</textarea><div style="font-size:12px;color:var(--subtle);margin-top:6px">It appears on your Practice page as a reminder.</div></div>` : ''); }).join('')}
+    </div>
+    <p style="margin:-8px 4px 0;font-size:12px;line-height:1.5;color:var(--subtle)">Switched-off techniques are hidden from the Practice screen. Anything already logged for them is kept.</p>
+    <div class="kicker" style="font-size:12px;margin:4px 0 -8px 4px">Reading &amp; study</div>
+    <div class="card" style="overflow:hidden">
+      ${ITEMS.filter(it => it.reading).map(it => { const on = !(st.hidden || []).includes(it.k), g = readGoal(it.k);
+        const goal = on ? `<span role="group" aria-label="Goal for ${esc(it.name)}" style="display:flex;gap:6px;margin-top:6px">${[['daily', 'Every day'], ['weekly', 'Once a week']].map(([v, l]) => `<button class="preset" data-a="setReadGoal" data-v="${it.k}:${v}" aria-pressed="${g === v}" style="padding:4px 10px;font-size:12px;font-weight:500">${l}</button>`).join('')}</span>` : '';
+        const title = it.k === 'sother' && on ? `<div style="padding:0 16px 14px"><input data-i="otherTitle" type="text" maxlength="80" value="${esc(st.otherTitle || '')}" placeholder="What are you reading? e.g. Autobiography of a Yogi" aria-label="Name of the other reading" style="width:100%;box-sizing:border-box;background:#1F3160;border:1px solid rgba(226,190,98,.25);border-radius:10px;padding:10px 12px;font-size:15px"></div>` : '';
+        return row(esc(it.k === 'sother' ? 'Other reading' : it.name) + goal, '', sw('toggleItem', it.k, it.name, on)) + title; }).join('')}
+    </div>
+    <p style="margin:-8px 4px 0;font-size:12px;line-height:1.5;color:var(--subtle)">Each has its own pick-up point on the Practice page. “Every day” readings are part of a complete day; “Once a week” ones show the days read this week.</p>
+    <div class="kicker" style="font-size:12px;margin:4px 0 -8px 4px">Each week</div>
+    <div class="card" style="overflow:hidden">
+      ${[['long', 'Long meditation', 'Once a week · 3 to 8 hours'], ['fast', 'Fasting', 'Once a week']].map(([w, nm, sub]) => row(nm, sub, sw('toggleWeekly', w, nm, !!st[w + 'On']))).join('')}
+    </div>
+    <p style="margin:-8px 4px 0;font-size:12px;line-height:1.5;color:var(--subtle)">These appear under “This week” on the Practice page. They don’t affect a complete day.</p>
+    <div class="kicker" style="font-size:12px;margin:4px 0 -8px 4px">Sleep</div>
     <div class="card" style="overflow:hidden">
       ${row('Sleep goal', '', stepper('goalDec', 'goalInc', `<span style="font-size:20px">${fmtHM(st.goal)}</span>`, 'sleep goal'))}
     </div>
-    <div id="techniques" class="kicker" style="font-size:12px;margin:4px 0 -8px 4px;scroll-margin-top:20px">Techniques I practice</div>
-    <div class="card" style="overflow:hidden">
-      ${ITEMS.filter(it => !(it.group === 'study' && it.k !== 'sgita')).map(it => { const grp = it.group === 'study', nm = grp ? 'Scriptural study' : it.name; const on = !(st.hidden || []).includes(it.k), once = (st.once || []).includes(it.k);
-        const freq = on && !it.daily ? `<span role="group" aria-label="How often for a complete day" style="display:flex;gap:6px;margin-top:6px">${[['twice', 'Morning & evening', !once], ['once', 'Once a day', once]].map(([f, l, p]) => `<button class="preset" data-a="setFreq" data-v="${it.k}:${f}" aria-pressed="${p}" style="padding:4px 10px;font-size:12px;font-weight:500">${l}</button>`).join('')}</span>` : '';
-        return row(esc(nm) + (grp ? '<span style="display:block;font-size:12px;color:var(--muted);font-weight:400">Gita · SCOC · Other</span>' : '') + freq, '', `<button data-a="toggleItem" data-v="${grp ? 'study' : it.k}" aria-label="Show ${esc(nm)}" aria-pressed="${on}" style="width:50px;height:30px;border-radius:15px;flex:none;position:relative;border:none;padding:0;background:${on ? C.gold : C.chip};transition:background .2s"><span style="position:absolute;top:3px;left:${on ? 23 : 3}px;width:24px;height:24px;border-radius:12px;background:${on ? '#1A1608' : C.muted};transition:left .2s"></span></button>`) + (it.k === 'affirm' && on ? `<div style="padding:0 16px 14px"><textarea data-i="affirmText" rows="3" maxlength="400" placeholder="Type the affirmation you are practicing…" aria-label="Your affirmation" style="width:100%;box-sizing:border-box">${esc(st.affirmation || '')}</textarea><div style="font-size:12px;color:var(--subtle);margin-top:6px">It appears on your Practice page as a reminder.</div></div>` : ''); }).join('')}
-    </div>
-    <p style="margin:-8px 4px 0;font-size:12px;line-height:1.5;color:var(--subtle)">Switched-off techniques are hidden from the Practice screen. Anything already logged for them is kept. For a complete day, “Morning &amp; evening” techniques are needed in both sessions; “Once a day” ones in either.</p>
-    <div class="kicker" style="font-size:12px;margin:4px 0 -8px 4px">Each week</div>
-    <div class="card" style="overflow:hidden">
-      ${[['long', 'Long meditation', 'Once a week · 3 to 8 hours'], ['fast', 'Fasting', 'Once a week']].map(([w, nm, sub]) => { const on = !!st[w + 'On']; return row(nm, sub, `<button data-a="toggleWeekly" data-v="${w}" aria-label="Show ${nm}" aria-pressed="${on}" style="width:50px;height:30px;border-radius:15px;flex:none;position:relative;border:none;padding:0;background:${on ? C.gold : C.chip};transition:background .2s"><span style="position:absolute;top:3px;left:${on ? 23 : 3}px;width:24px;height:24px;border-radius:12px;background:${on ? '#1A1608' : C.muted};transition:left .2s"></span></button>`); }).join('')}
-    </div>
-    <p style="margin:-8px 4px 0;font-size:12px;line-height:1.5;color:var(--subtle)">These appear under “This week” on the Practice page. They don’t affect a complete day.</p>
     <div class="kicker" style="font-size:12px;margin:4px 0 -8px 4px">Your data</div>
     <div class="card" style="overflow:hidden">
       ${btnRow('exportData', 'Export a backup file')}
@@ -787,19 +809,24 @@ function viewGita() {
 }
 
 // most recent pick-up point on or before the day being viewed
-function lastPickup() {
-  for (let i = S.off; i >= S.off - 365; i--) { const p = day(keyOf(dayAt(i))).pickup; if (p) return p.lesson || p.page || p.para ? p : null; }
+function lastPickup(k = 'lessons') {
+  const f = puField(k);
+  for (let i = S.off; i >= S.off - 365; i--) {
+    const kk = keyOf(dayAt(i)), p = k === 'lessons' ? day(kk).pickup : (S.data[kk] || {})[f];
+    if (p) return PU[k].some(([x]) => p[x]) ? p : null;
+  }
   return null;
 }
+const pickupLabel = (k, p) => PU[k].filter(([x]) => p[x]).map(([x, l], i) => `${i ? l.toLowerCase() : l} ${p[x]}`).join(' · ');
 function pickupHTML() {
-  const p = lastPickup() || { lesson: '', page: '', para: '' };
+  const k = S.pickup, F = PU[k], p = lastPickup(k) || {};
   const f = (id, label, val) => `<label style="display:flex;flex-direction:column;gap:6px;flex:1;min-width:0"><span style="font-size:12px;color:var(--muted)">${label}</span><input id="${id}" type="text" inputmode="numeric" autocomplete="off" maxlength="12" value="${esc(val)}" style="background:#1F3160;border:1px solid rgba(226,190,98,.25);border-radius:10px;padding:12px;font-size:18px;width:100%;outline:none;text-align:center"></label>`;
   return `<div class="sheet" role="dialog" aria-modal="true" aria-label="Record pick-up point">
     <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:18px 20px 6px">
-      <div><div class="serif" style="font-size:24px">Pick-up point</div><div style="font-size:12px;color:var(--muted)">Where to begin next time you study.</div></div>
+      <div><div class="serif" style="font-size:24px">Pick-up point</div><div style="font-size:12px;color:var(--muted)">${esc(ITEM[S.pickup].name)} · where to begin next time.</div></div>
       <button data-a="closeSheet" aria-label="Close" class="rbtn" style="width:34px;height:34px;font-size:16px">✕</button>
     </div>
-    <div style="display:flex;gap:10px;padding:12px 20px">${f('puLesson', 'Lesson', p.lesson)}${f('puPage', 'Page', p.page)}${f('puPara', 'Para', p.para)}</div>
+    <div style="display:flex;gap:10px;padding:12px 20px">${F.map(([x, l], i) => f('pu' + i, l, p[x] || '')).join('')}</div>
     <div style="display:flex;gap:10px;padding:8px 20px calc(env(safe-area-inset-bottom) + 22px)">
       <button class="chip" data-a="clearPickup" style="flex:1;padding:14px">Clear</button>
       <button class="primary" data-a="savePickup" style="flex:2;padding:14px">Save</button>
@@ -922,12 +949,12 @@ const A = {
   goalInc: () => setSettings({ goal: Math.min(600, S.settings.goal + 15) }),
   goalDec: () => setSettings({ goal: Math.max(240, S.settings.goal - 15) }),
   goTechniques: () => { goTab('settings'); const t = $('#techniques'); if (t && t.scrollIntoView) t.scrollIntoView({ block: 'start' }); },
-  setFreq: v => { const [k, f] = v.split(':'), o = (S.settings.once || []).filter(x => x !== k); setSettings({ once: f === 'once' ? [...o, k] : o }); },
+  setReadGoal: v => { const [k, g] = v.split(':'); setSettings({ readGoal: { ...(S.settings.readGoal || {}), [k]: g } }); },
   toggleWeekly: w => setSettings({ [w + 'On']: !S.settings[w + 'On'] }),
   setLong: n => { const k = curKey(), v = day(k).long; setDaily(k, 'long', v === Number(n) ? 0 : Number(n)); },
   longMore: () => { const k = curKey(), v = day(k).long; if (v) setDaily(k, 'long', Math.min(16, v + 1)); },
   toggleFast: () => { const k = curKey(); setDaily(k, 'fast', !day(k).fast); },
-  toggleItem: k => { const h = S.settings.hidden || [], ks = k === 'study' ? NEW_ITEMS3 : [k], off = h.includes(ks[0]);
+  toggleItem: k => { const h = S.settings.hidden || [], ks = [k], off = h.includes(ks[0]);
     setSettings({ hidden: off ? h.filter(x => !ks.includes(x)) : [...h.filter(x => !ks.includes(x)), ...ks] }); },
   gSel: v => { S.gSel = Number(v); render(); },
   gitaR: v => {
@@ -941,14 +968,14 @@ const A = {
   // opening the review brings it up near the top of the screen, so it isn't left hidden at the bottom edge
   toggleReview: () => { S.review = !S.review; render(); const b = $('[data-a="toggleReview"]'); if (S.review && b && b.scrollIntoView) b.scrollIntoView({ block: 'start', behavior: 'smooth' }); },
   closeSheet: () => { S.picker = false; S.pickup = false; S.sheet = null; render(); },
-  openPickup: () => { S.pickup = true; render(); const f = $('#puLesson'); if (f) f.focus(); },
+  openPickup: k => { S.pickup = PU[k] ? k : 'lessons'; render(); const f = $('#pu0'); if (f) f.focus(); },
   savePickup: () => {
-    const val = id => ($('#' + id) ? $('#' + id).value.trim() : '');
-    const p = { lesson: val('puLesson'), page: val('puPage'), para: val('puPara') };
-    S.pickup = false; setDaily(curKey(), 'pickup', p);
+    const k = S.pickup, val = id => ($('#' + id) ? $('#' + id).value.trim() : '');
+    const p = Object.fromEntries(PU[k].map(([x], i) => [x, val('pu' + i)]));
+    S.pickup = false; setDaily(curKey(), puField(k), p);
     toast('Pick-up point saved');
   },
-  clearPickup: () => { S.pickup = false; setDaily(curKey(), 'pickup', { lesson: '', page: '', para: '' }); toast('Pick-up point cleared'); },
+  clearPickup: () => { const k = S.pickup; S.pickup = false; setDaily(curKey(), puField(k), Object.fromEntries(PU[k].map(([x]) => [x, '']))); toast('Pick-up point cleared'); },
   stepNum: v => { const [k, n] = v.split(':'), cur = day(curKey())[S.session][k]; update(curKey(), S.session, { [k]: Math.max(0, Math.min(999, cur + Number(n))) }); },
   pickQ: v => {
     const i = Number(v), { idx } = gitaModel();
@@ -999,6 +1026,7 @@ document.addEventListener('input', e => {
   const i = e.target.dataset && e.target.dataset.i; if (!i) return;
   if (i === 'sleepNotes') update(curKey(), 'sleep', { notes: e.target.value }, false);
   else if (i === 'gitaNote') gitaSet({ note: e.target.value });
+  else if (i === 'otherTitle') { S.settings = { ...S.settings, otherTitle: e.target.value }; store(SKEY, S.settings); }
   else if (i === 'affirmText') { S.settings = { ...S.settings, affirmation: e.target.value }; store(SKEY, S.settings); }
   else if (i === 'gitaRLive') { const o = OUT[Number(e.target.value)]; const t = $('#outTitle'), s = $('#outSub'); if (t) { t.textContent = o.title; t.style.color = o.tc; } if (s) s.textContent = o.sub; e.target.style.opacity = 1; e.target.style.setProperty('--fill', `${Number(e.target.value) / 3 * 100}%`); }
 });
