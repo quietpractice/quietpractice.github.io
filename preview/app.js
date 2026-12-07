@@ -519,8 +519,10 @@ function viewToday() {
       // same small buttons as the other rows: two rows of counts at the right
       const grid = KRIYA_ROWS.map(r => `<div style="display:flex;gap:4px">${r.map(n => !n ? '<span style="width:40px"></span>' : `<button class="preset" data-a="setNum" data-v="kriya:${n}" aria-pressed="${v === n}" aria-label="Kriya ${n}" style="width:40px;padding:7px 0;font-size:13px">${n}</button>`).join('')}</div>`).join('');
       const onPreset = KRIYA_ROWS.some(r => r.includes(v));
-      return `<div class="row" role="group" aria-label="Kriya count" style="align-items:flex-start;padding:10px 14px 10px 16px">
-        <div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;padding-top:9px"><span style="font-size:15px;font-weight:500;line-height:1.25">Kriya<span aria-hidden="true" style="color:var(--gold);font-weight:600;margin-left:1px">*</span></span></div>
+      // the name and its line sit centred between the two rows of buttons
+      return `<div class="row" role="group" aria-label="Kriya count" style="align-items:center;padding:10px 14px 10px 16px">
+        <div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:1px"><span style="font-size:15px;font-weight:500;line-height:1.25">Kriya<span aria-hidden="true" style="color:var(--gold);font-weight:600;margin-left:1px">*</span></span>
+          <span style="font-size:12px;color:${extra ? C.gold : 'var(--muted)'}">${esc(v && !onPreset && !extra ? `Count ${v}` : sub)}</span></div>
         <div style="display:flex;flex-direction:column;gap:6px;flex:none">${grid}</div>
       </div>`;
     }
