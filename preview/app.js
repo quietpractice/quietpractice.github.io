@@ -20,7 +20,7 @@ const store = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } ca
 // ---------- content ----------
 const ITEMS = [
   { k: 'ee', name: 'Energization Exercises', sub: 'EEs', type: 'bool' },
-  { k: 'pray', name: 'Prayer, with deep concentration', sub: '', tname: 'Prayer', type: 'bool' },
+  { k: 'pray', name: 'Prayer', sub: 'With deep concentration', type: 'bool' },
   { k: 'chant', name: 'Chanting', sub: 'With feeling · feel the meaning', type: 'bool' },
   { k: 'tr', name: 'Tense & Relax', sub: 'T&R', type: 'bool', group: 'prelim', short: 'T&R' },
   { k: 'b20', name: '20-20-20 Breathing', sub: 'Breath', type: 'bool', group: 'prelim', short: '20-20-20' },
@@ -428,9 +428,9 @@ function reflectHTML(k) {
 // extra Kriyas and Maha Mudras done through the day, outside the two sessions (e.g. a few at a time while recovering)
 function extraHTML(d) {
   const ctl = (f, label) => `<div style="display:flex;align-items:center;gap:8px;justify-content:space-between"><span style="font-size:13px;color:#D5DBEA">${label}</span><span style="display:flex;align-items:center;gap:6px">
-    <button class="preset" data-a="xStep" data-v="${f}:-1" aria-label="${label} one fewer" style="width:34px;padding:6px 0;font-size:14px" ${d[f] ? '' : 'disabled'}>−</button>
-    <span class="serif tnum" style="font-size:22px;min-width:34px;text-align:center;color:${d[f] ? C.gold : C.muted}">${d[f]}</span>
-    <button class="preset" data-a="xStep" data-v="${f}:1" aria-label="${label} one more" style="width:34px;padding:6px 0;font-size:14px">+</button></span></div>`;
+    <button class="preset" data-a="xStep" data-v="${f}:-1" aria-label="${label} one fewer" style="width:30px;padding:3px 0;font-size:13px;line-height:1.2" ${d[f] ? '' : 'disabled'}>−</button>
+    <span class="tnum" style="font-size:14px;font-weight:600;min-width:28px;text-align:center;color:${d[f] ? C.gold : C.muted}">${d[f]}</span>
+    <button class="preset" data-a="xStep" data-v="${f}:1" aria-label="${label} one more" style="width:30px;padding:3px 0;font-size:13px;line-height:1.2">+</button></span></div>`;
   return `<div class="row" style="flex-direction:column;align-items:stretch;gap:8px;padding:12px 16px 14px" role="group" aria-label="Extra through the day">
     <div style="display:flex;flex-direction:column;gap:1px"><span style="font-size:15px;font-weight:500">Extra through the day</span><span style="font-size:12px;color:var(--muted)">Outside the morning and evening sessions</span></div>
     ${ctl('xk', 'Kriyas')}${ctl('xmm', 'Maha Mudras')}</div>`;
@@ -533,14 +533,15 @@ function viewToday() {
       const total = kriyaTotal(cur), extra = total !== v;
       const G = S.settings.kriyaGoal, dayT = dayKriyas(d);
       const sub = (extra ? `Total ${total} · ${[v && `${v}`, cur.mm && `${MM_KRIYAS} MM`, cur.jm && `${JM_KRIYAS} JM`].filter(Boolean).join(' + ')}` : 'Count') + (G ? ` · today ${dayT} of ${G}${dayT >= G ? ' ✓' : ''}` : '');
-      const grid = KRIYA_ROWS.map(r => `<div style="display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px">${r.map(n => `<button class="preset" data-a="setNum" data-v="kriya:${n}" aria-pressed="${v === n}" aria-label="Kriya ${n}" style="padding:8px 0;font-size:13px">${n}</button>`).join('')}</div>`).join('');
-      const step = (d, l) => `<button class="preset" data-a="stepNum" data-v="kriya:${d}" aria-label="Kriya ${l}" style="width:34px;padding:6px 0;font-size:14px;${d < 0 && !v ? 'opacity:.35' : ''}" ${d < 0 && !v ? 'disabled' : ''}>${d < 0 ? '−' : '+'}</button>`;
-      return `<div class="row" style="flex-direction:column;align-items:stretch;gap:6px;padding:12px 16px 14px" role="group" aria-label="Kriya count">
-        <div style="display:flex;align-items:center;gap:10px">
-          <div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:1px"><span style="font-size:15px;font-weight:500;line-height:1.25">Kriya<span aria-hidden="true" style="color:var(--gold);font-weight:600;margin-left:1px">*</span></span><span style="font-size:12px;color:${extra ? C.gold : 'var(--muted)'}">${esc(sub)}</span></div>
-          ${step(-1, 'one fewer')}<div class="serif tnum" style="font-size:26px;line-height:1;min-width:44px;text-align:center;color:${v ? C.gold : C.muted}">${v || 0}</div>${step(1, 'one more')}
-        </div>
-        <div style="display:flex;flex-direction:column;gap:6px;margin-top:4px">${grid}</div>
+      // same small buttons as the other rows: two rows of counts at the right; − and + under the name for any other number
+      const grid = KRIYA_ROWS.map(r => `<div style="display:flex;gap:4px">${r.map(n => `<button class="preset" data-a="setNum" data-v="kriya:${n}" aria-pressed="${v === n}" aria-label="Kriya ${n}" style="width:40px;padding:7px 0;font-size:13px">${n}</button>`).join('')}</div>`).join('');
+      const step = (dd, l) => `<button class="preset" data-a="stepNum" data-v="kriya:${dd}" aria-label="Kriya ${l}" style="width:30px;padding:3px 0;font-size:13px;line-height:1.2;${dd < 0 && !v ? 'opacity:.35' : ''}" ${dd < 0 && !v ? 'disabled' : ''}>${dd < 0 ? '−' : '+'}</button>`;
+      const onPreset = KRIYA_ROWS.some(r => r.includes(v));
+      return `<div class="row" role="group" aria-label="Kriya count" style="align-items:flex-start;padding:10px 14px 10px 16px">
+        <div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;padding-top:2px"><span style="font-size:15px;font-weight:500;line-height:1.25">Kriya<span aria-hidden="true" style="color:var(--gold);font-weight:600;margin-left:1px">*</span></span>
+          <span style="font-size:12px;color:${extra || G ? C.gold : 'var(--muted)'}">${esc(v && !onPreset && !extra ? `Count ${v}` : sub)}</span>
+          <span style="display:flex;gap:4px;margin-top:4px">${step(-1, 'one fewer')}${step(1, 'one more')}</span></div>
+        <div style="display:flex;flex-direction:column;gap:6px;flex:none">${grid}</div>
       </div>` + (S.settings.xtraOn ? extraHTML(d) : '');
     }
     if (it.type !== 'bool') {
