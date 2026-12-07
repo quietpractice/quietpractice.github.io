@@ -41,7 +41,7 @@ const ITEMS = [
   // "Other" reads as whatever the person types in Settings, e.g. Autobiography of a Yogi
   { k: 'sother', get name() { return ((S && S.settings.otherTitle) || '').trim() || 'Other reading'; }, sub: 'At least once today', type: 'bool', daily: true, reading: true, get tname() { return this.name; } },
 ];
-const NEW_ITEMS = ['pray', 'devotion', 'healing', 'affirm', 'chant'];   // added Dec 2026: start switched off
+const NEW_ITEMS = ['pray', 'devotion', 'healing', 'affirm'];   // added Dec 2026: start switched off
 const NEW_ITEMS3 = ['sgita', 'sscoc', 'sother'];                // scriptural study, added Dec 2026: start switched off
 // rows that combine several switches; an "any" group counts as done when any one of its switches is ticked
 const GROUPS = { prelim: { title: 'Preliminaries', any: false } };
@@ -154,8 +154,8 @@ function normalizeSettings(st) {
   // The seven newer techniques start switched off, once per phone. ('newOff' must never come from defaultSettings,
   // which is merged in first: an earlier version did that, so the switch-off was skipped and they all showed.)
   if (!st.newOff) { st.hidden = [...st.hidden, ...[...NEW_ITEMS, ...NEW_ITEMS3].filter(k => !st.hidden.includes(k))]; st.newOff = true; }
-  // added later: Chanting starts off; the three study readings, once switched together, start off so each is chosen separately
-  if (!st.newOff4) { st.hidden = [...st.hidden.filter(x => !['chant', ...NEW_ITEMS3].includes(x)), 'chant', ...NEW_ITEMS3]; st.newOff4 = true; }
+  // Chanting (added later) shows unless switched off; the three study readings, once switched together, start off so each is chosen separately
+  if (!st.newOff4) { st.hidden = [...st.hidden.filter(x => !NEW_ITEMS3.includes(x)), ...NEW_ITEMS3]; st.newOff4 = true; }
   return st;
 }
 const shown = () => ITEMS.filter(it => !(S.settings.hidden || []).includes(it.k));
@@ -179,6 +179,7 @@ function seedDemo() {
     let pm = { ee: yes(0.7), tr: yes(0.6), b20: yes(0.6), hongsau: pick([5, 10, 10, 15, 20]), aum: pick([0, 0, 5, 10]),
       mm: yes(0.6), kriya: pick([12, 14, 14, 24, 24, 36]), jm: yes(0.6), silence: pick([0, 5, 5, 10, 15]),
       savedAt: at(off, 20, 40 + Math.floor(rnd() * 55)) };
+    am.chant = am.ee; pm.chant = pm.ee;
     if (i === 2 || i === 5) pm = {};                                       // two missed evenings
     if (i === 3) { am.aum = 0; am.mm = false; am.jm = false; am.kriya = 14; am.silence = 5; }   // a short, rushed morning
     // sleep: most nights fall a little short of the 7h 30m goal, a few reach it, a couple are rough
@@ -189,7 +190,7 @@ function seedDemo() {
       notes: '', savedAt: at(off, 6, 10 + Math.floor(rnd() * 20)) };
     practice[k] = { am, pm, sleep, lessons: yes(0.7) };
     // today: a full, typical morning already saved; the evening is left for the viewer to fill in
-    if (off === 0) practice[k] = { am: { ee: true, tr: true, b20: true, hongsau: 20, aum: 10, mm: true, kriya: 36, jm: true, silence: 15,
+    if (off === 0) practice[k] = { am: { ee: true, chant: true, tr: true, b20: true, hongsau: 20, aum: 10, mm: true, kriya: 36, jm: true, silence: 15,
       savedAt: at(0, 6, 40) }, pm: {}, lessons: true,
       sleep: { ...sleep, bed: '22:25', wake: '05:40', wakeups: 1, awake: 10, back: 'easy', rest: 'ok' } };   // last night: a little short, like most
   }
