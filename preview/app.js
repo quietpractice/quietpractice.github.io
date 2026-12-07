@@ -363,10 +363,12 @@ function isFullDay(d) { return dayCheck(d).full; }
 function dayHint(d, chk) {
   if (chk.full) return '';
   const am = d.am.savedAt, pm = d.pm.savedAt, L = a => a.join(', ');
-  if (am && !pm) return chk.miss.am.length ? `Missed this morning: ${L(chk.miss.am)}` : S.off === 0 ? 'Morning complete · evening to go' : 'Morning complete · evening not logged';
+  // today reads "this morning"; an earlier day reads "in the morning"
+  const T = S.off === 0, mo = T ? 'this morning' : 'in the morning', ev = T ? 'this evening' : 'in the evening', dy = T ? 'today' : 'that day';
+  if (am && !pm) return chk.miss.am.length ? `Missed ${mo}: ${L(chk.miss.am)}` : S.off === 0 ? 'Morning complete · evening to go' : 'Morning complete · evening not logged';
   if (!am && pm) return 'Morning not logged';
   if (!am) return '';
-  const parts = [chk.miss.am.length && `this morning: ${L(chk.miss.am)}`, chk.miss.pm.length && `this evening: ${L(chk.miss.pm)}`, chk.miss.day.length && `today: ${L(chk.miss.day)}`].filter(Boolean);
+  const parts = [chk.miss.am.length && `${mo}: ${L(chk.miss.am)}`, chk.miss.pm.length && `${ev}: ${L(chk.miss.pm)}`, chk.miss.day.length && `${dy}: ${L(chk.miss.day)}`].filter(Boolean);
   return parts.length ? `Not yet a complete day. Missed ${parts.join('; ')}` : '';
 }
 function celebrate() {
