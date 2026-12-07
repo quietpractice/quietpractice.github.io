@@ -1,6 +1,6 @@
 // Offline support: app files are served from the cache and refreshed in the background,
 // so a new version you upload appears the next time the app is opened.
-const CACHE = 'mmp-v4';
+const CACHE = 'mmp-v5';
 const FONT_CACHE = 'mmp-fonts-v1';
 const ASSETS = ['./', './index.html', './app.js', './manifest.webmanifest', './icons/icon-180.png', './icons/icon-192.png', './icons/icon-512.png'];
 
