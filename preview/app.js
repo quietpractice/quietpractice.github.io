@@ -418,14 +418,17 @@ function weekHTML(k) {
 function reviewHTML(d, list) {
   const U = units(list), get = s => it => it.daily ? d[it.k] : s[it.k];
   const count = s => U.filter(u => u.kind === 'twice' ? u.done(get(s)) : u.done(get(d.am)) || u.done(get(d.pm))).length;
-  const bar = (label, s) => { const n = count(s); return `<div style="display:flex;flex-direction:column;gap:6px">
+  // under each bar, what that session still lacks (once it's logged); once-a-day items missing from both go under the evening
+  const chk = dayCheck(d), missLine = items => items.length ? `<div style="font-size:12px;line-height:1.4;color:#E9D9A8">Missed: ${esc(items.join(', '))}</div>` : '';
+  const bar = (label, s, p) => { const n = count(s), miss = s.savedAt ? [...chk.miss[p], ...(p === 'pm' && d.am.savedAt ? chk.miss.day : [])] : [];
+    return `<div style="display:flex;flex-direction:column;gap:6px">
       <div style="display:flex;justify-content:space-between;font-size:12px;color:var(--muted)"><span>${label} · ${s.savedAt ? 'logged' : 'not logged'}</span><span class="tnum">${n} of ${U.length}</span></div>
-      <div style="height:4px;border-radius:2px;background:#233663;overflow:hidden"><div style="height:100%;width:${U.length ? n / U.length * 100 : 0}%;background:linear-gradient(90deg,#C9A24A,#F4D98A);border-radius:2px"></div></div></div>`; };
+      <div style="height:4px;border-radius:2px;background:#233663;overflow:hidden"><div style="height:100%;width:${U.length ? n / U.length * 100 : 0}%;background:linear-gradient(90deg,#C9A24A,#F4D98A);border-radius:2px"></div></div>${missLine(miss)}</div>`; };
   const sl = d.sleep, net = Math.max(0, dur(sl.bed, sl.wake) - sl.awake);
   const tile = (label, val, color, extra = '') => `<div ${extra} style="display:flex;flex-direction:column;gap:2px;align-items:center;text-align:center"><span class="kicker">${label}</span>
       <span class="serif tnum" style="font-size:24px;color:${color}">${val}</span></div>`;
   return `<section class="card" aria-label="Review of the day" style="width:100%;padding:16px 18px;display:flex;flex-direction:column;gap:14px">
-    ${bar('Morning', d.am)}${bar('Evening', d.pm)}
+    ${bar('Morning', d.am, 'am')}${bar('Evening', d.pm, 'pm')}
     <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;padding-top:4px;border-top:1px solid var(--line)">
       ${tile('Kriyas', kriyaTotal(d.am) + kriyaTotal(d.pm), C.gold)}
       <div style="display:flex;flex-direction:column;gap:2px;align-items:center;text-align:center"><span class="kicker">Silence</span>
