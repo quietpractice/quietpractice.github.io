@@ -1117,4 +1117,9 @@ if (PREVIEW) {
   $('#app').insertBefore(bar, $('#scroll'));
 }
 render();
-if (!PREVIEW && 'serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+if (!PREVIEW && 'serviceWorker' in navigator && location.protocol === 'https:') {
+  // when a new version takes over, show it at once (only when an older one was running, not on the very first visit)
+  const hadOld = !!navigator.serviceWorker.controller; let reloaded = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (hadOld && !reloaded) { reloaded = true; location.reload(); } });
+  navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(r => r.update()).catch(() => {});
+}

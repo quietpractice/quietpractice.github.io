@@ -1,11 +1,12 @@
 // Offline support: app files are served from the cache and refreshed in the background,
-// so a new version you upload appears the next time the app is opened.
-const CACHE = 'mmp-v5';
+// so a new version you upload appears the next time the app is opened. Files are always fetched past the
+// browser's own 10-minute cache, so a phone never picks up a stale copy.
+const CACHE = 'mmp-v6';
 const FONT_CACHE = 'mmp-fonts-v1';
 const ASSETS = ['./', './index.html', './app.js', './manifest.webmanifest', './icons/icon-180.png', './icons/icon-192.png', './icons/icon-512.png'];
 
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS)).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS.map(u => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', e => {
@@ -35,7 +36,7 @@ self.addEventListener('fetch', e => {
   const key = req.mode === 'navigate' ? './index.html' : req;
   e.respondWith(caches.open(CACHE).then(async c => {
     const hit = await c.match(key, { ignoreSearch: true });
-    const fresh = fetch(req).then(res => { if (res.ok) c.put(key, res.clone()); return res; }).catch(() => null);
+    const fresh = fetch(url.href, { cache: 'no-cache' }).then(res => { if (res.ok) c.put(key, res.clone()); return res; }).catch(() => null);
     if (hit) { e.waitUntil(fresh); return hit; }
     return (await fresh) || new Response('Offline', { status: 503 });
   }));
