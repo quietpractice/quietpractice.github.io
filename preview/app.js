@@ -142,7 +142,7 @@ const NS = (PREVIEW ? 'preview.' : '') + (DEMO ? 'demo.' : '');
 const PKEY = NS + 'practiceLog.v1', SKEY = PKEY + '.settings', GKEY = NS + 'gitaQualities.v1';
 const emptySession = () => ({ lessons: false, ee: false, chant: false, tr: false, b20: false, mm: false, hongsau: 0, kriya: 0, k2: false, k34: false, jm: false, aum: 0, silence: 0, pray: false, devotion: false, savedAt: null });
 const emptySleep = () => ({ bed: '22:00', wake: '06:00', wakeups: 0, awake: 0, back: null, rest: null, notes: '', savedAt: null });
-const defaultSettings = () => ({ goal: 450, hidden: ['k2', 'k34', ...NEW_ITEMS, ...NEW_ITEMS3], affirmation: '', readGoal: {}, otherTitle: '', longOn: false, fastOn: false });   // (no migration flags here: see normalizeSettings)
+const defaultSettings = () => ({ goal: 450, hidden: ['k2', 'k34', ...NEW_ITEMS, ...NEW_ITEMS3], affirmation: '', readGoal: {}, otherTitle: '', longOn: false, fastOn: false, fast3On: false });   // (no migration flags here: see normalizeSettings)
 // Kriya 3 and 4 used to be separate switches; fold any saved choice into the combined one
 function normalizeSettings(st) {
   const h = Array.isArray(st.hidden) ? st.hidden : ['k2', 'k34'];
@@ -207,7 +207,7 @@ function seedDemo() {
   [-1, -4].forEach(o => { const kk = keyOf(dayAt(o)); if (practice[kk]) practice[kk].sother = true; });
   practice[keyOf(dayAt(-1))].pickup_sother = { ch: '26', page: '', para: '' };
   store(PKEY, practice);
-  store(SKEY, { goal: 450, hidden: ['k2', 'k34', ...NEW_ITEMS, 'sgita', 'sscoc'], newOff: true, newOff4: true, prayOn: true, otherTitle: 'Autobiography of a Yogi', longOn: true, fastOn: true });
+  store(SKEY, { goal: 450, hidden: ['k2', 'k34', ...NEW_ITEMS, 'sgita', 'sscoc'], newOff: true, newOff4: true, prayOn: true, otherTitle: 'Autobiography of a Yogi', longOn: true, fastOn: true, fast3On: true });
   store(GKEY, { anchor: keyOf(dayAt(-5)), anchorIdx: 0, entries, starts: { 0: keyOf(dayAt(-5)) } });
 }
 if (DEMO) seedDemo();
@@ -228,7 +228,7 @@ function day(k) {
   const lessons = typeof d.lessons === 'boolean' ? d.lessons : !!((d.am && d.am.lessons) || (d.pm && d.pm.lessons));
   const sess = x => { const o = { ...emptySession(), ...x }; if (x && typeof x.k34 !== 'boolean') o.k34 = !!(x.k3 || x.k4); return o; };
   const daily = Object.fromEntries(ITEMS.filter(it => it.daily && it.k !== 'lessons').map(it => [it.k, !!d[it.k]]));   // once-a-day switches
-  return { ...daily, long: Number(d.long) || 0, fast: !!d.fast, am: sess(d.am), pm: sess(d.pm), sleep: { ...emptySleep(), ...d.sleep }, lessons, pickup: d.pickup || (d.lessonNo || d.lessonPages ? { lesson: d.lessonNo || '', page: d.lessonPages || '', para: '' } : null) };
+  return { ...daily, long: Number(d.long) || 0, fast: !!d.fast, fast3: !!d.fast3, am: sess(d.am), pm: sess(d.pm), sleep: { ...emptySleep(), ...d.sleep }, lessons, pickup: d.pickup || (d.lessonNo || d.lessonPages ? { lesson: d.lessonNo || '', page: d.lessonPages || '', para: '' } : null) };
 }
 function update(k, part, patch, rerender = true) {
   const cur = day(k);
@@ -413,7 +413,7 @@ function readSub(rk) {
   return days.length ? `This week: ${days.map(kk => kk === today ? 'today' : parseKey(kk).toLocaleDateString([], { weekday: 'short' })).join(', ')} ✓` : 'Weekly · not yet this week';
 }
 function weekHTML(k) {
-  const st = S.settings; if (!st.longOn && !st.fastOn) return '';
+  const st = S.settings; if (!st.longOn && !st.fastOn && !st.fast3On) return '';
   const today = keyOf(dayAt(0)), d = day(k), keys = weekKeys(k);
   const wd = kk => kk === today ? 'today' : parseKey(kk).toLocaleDateString([], { weekday: 'long' });
   const When = kk => { const w = wd(kk); return w[0].toUpperCase() + w.slice(1); };
@@ -427,13 +427,22 @@ function weekHTML(k) {
       <div style="display:flex;flex-direction:column;gap:1px"><span style="font-size:15px;font-weight:500">Long meditation</span><span style="font-size:12px;color:${v || other.length ? C.gold : 'var(--muted)'}">${esc(sub)}</span></div>
       <div style="display:flex;gap:4px;align-items:center">${btns}<span style="font-size:12px;color:var(--muted);margin-left:4px">hours</span></div></div>`);
   }
+  // fasting: one day a week, and/or three days once a month; each tap marks the day being viewed
+  const fastRow = (field, act, title, sub, on) => `<div class="row"><button class="ghost" data-a="${act}" style="flex:1;min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:1px;padding:10px 0;text-align:left"><span style="font-size:15px;font-weight:500">${title}</span><span style="font-size:12px;color:${sub[1] ? C.gold : 'var(--muted)'}">${esc(sub[0])}</span></button>
+      <button data-a="${act}" aria-label="${esc(title)}, ${esc(wd(k))}" aria-pressed="${on}" style="width:30px;height:30px;border-radius:15px;flex:none;display:flex;align-items:center;justify-content:center;border:${on ? 'none' : '1.5px solid #5A6B98'};background:${on ? C.gold : 'transparent'};color:#1A1608;font-size:15px;font-weight:700;margin-right:6px;padding:0">${on ? '✓' : ''}</button></div>`;
   if (st.fastOn) {
     const other = keys.filter(kk => kk !== k && day(kk).fast);
-    const sub = d.fast ? `${When(k)} ✓` : other.length ? `Done ${wd(other[0])} ✓` : 'Not yet this week';
-    rows.push(`<div class="row"><button class="ghost" data-a="toggleFast" style="flex:1;min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:1px;padding:10px 0;text-align:left"><span style="font-size:15px;font-weight:500">Fasting</span><span style="font-size:12px;color:${d.fast || other.length ? C.gold : 'var(--muted)'}">${esc(sub)}</span></button>
-      <button data-a="toggleFast" aria-label="Fasting ${esc(wd(k))}" aria-pressed="${d.fast}" style="width:30px;height:30px;border-radius:15px;flex:none;display:flex;align-items:center;justify-content:center;border:${d.fast ? 'none' : '1.5px solid #5A6B98'};background:${d.fast ? C.gold : 'transparent'};color:#1A1608;font-size:15px;font-weight:700;margin-right:6px;padding:0">${d.fast ? '✓' : ''}</button></div>`);
+    rows.push(fastRow('fast', 'toggleFast', 'Fasting <span style="font-weight:400;color:var(--muted);font-size:13px">· one day a week</span>',
+      d.fast ? [`${When(k)} ✓`, 1] : other.length ? [`Done ${wd(other[0])} ✓`, 1] : ['Not yet this week', 0], d.fast));
   }
-  return `<div class="kicker" style="font-size:12px;margin:4px 0 -8px 4px;align-self:flex-start">This week</div><div class="card" style="overflow:hidden">${rows.join('')}</div>`;
+  if (st.fast3On) {
+    const base = parseKey(k), today = keyOf(dayAt(0)), mk = [];
+    for (let x = new Date(base.getFullYear(), base.getMonth(), 1, 12); x.getMonth() === base.getMonth(); x.setDate(x.getDate() + 1)) { const kk = keyOf(x); if (kk <= today && day(kk).fast3) mk.push(kk); }
+    const n = mk.length, list = mk.map(kk => parseKey(kk).getDate()).join(', '), mon = base.toLocaleDateString([], { month: 'short' });
+    rows.push(fastRow('fast3', 'toggleFast3', 'Fasting <span style="font-weight:400;color:var(--muted);font-size:13px">· 3 days, once a month</span>',
+      n ? [`This month: ${mon} ${list} · ${Math.min(n, 3)} of 3${n >= 3 ? ' ✓' : ''}`, 1] : ['Not yet this month', 0], d.fast3));
+  }
+  return `<div class="kicker" style="font-size:12px;margin:4px 0 -8px 4px;align-self:flex-start">${st.fast3On ? 'This week &amp; month' : 'This week'}</div><div class="card" style="overflow:hidden">${rows.join('')}</div>`;
 }
 // the day at a glance: both sessions' progress plus kriyas, silence and sleep
 function reviewHTML(d, list) {
@@ -686,11 +695,11 @@ function viewSettings() {
         return row(esc(it.k === 'sother' ? 'Other reading' : it.name) + goal, '', sw('toggleItem', it.k, it.name, on)) + title; }).join('')}
     </div>
     <p style="margin:-8px 4px 0;font-size:12px;line-height:1.5;color:var(--subtle)">Each has its own pick-up point on the Practice page. “Every day” readings are part of a complete day; “Once a week” ones show the days read this week.</p>
-    <div class="kicker" style="font-size:12px;margin:4px 0 -8px 4px">Each week</div>
+    <div class="kicker" style="font-size:12px;margin:4px 0 -8px 4px">Each week &amp; month</div>
     <div class="card" style="overflow:hidden">
-      ${[['long', 'Long meditation', 'Once a week · 3 to 8 hours'], ['fast', 'Fasting', 'Once a week']].map(([w, nm, sub]) => row(nm, sub, sw('toggleWeekly', w, nm, !!st[w + 'On']))).join('')}
+      ${[['long', 'Long meditation', 'Once a week · 3 to 8 hours'], ['fast', 'Fasting', 'One day a week'], ['fast3', 'Fasting', '3 days, once a month']].map(([w, nm, sub]) => row(nm, sub, sw('toggleWeekly', w, nm, !!st[w + 'On']))).join('')}
     </div>
-    <p style="margin:-8px 4px 0;font-size:12px;line-height:1.5;color:var(--subtle)">These appear under “This week” on the Practice page. They don’t affect a complete day.</p>
+    <p style="margin:-8px 4px 0;font-size:12px;line-height:1.5;color:var(--subtle)">All start switched off. Those switched on appear under “This week” on the Practice page; they don’t affect a complete day.</p>
     <div class="kicker" style="font-size:12px;margin:4px 0 -8px 4px">Sleep</div>
     <div class="card" style="overflow:hidden">
       ${row('Sleep goal', '', stepper('goalDec', 'goalInc', `<span style="font-size:20px">${fmtHM(st.goal)}</span>`, 'sleep goal'))}
@@ -960,6 +969,7 @@ const A = {
   setLong: n => { const k = curKey(), v = day(k).long; setDaily(k, 'long', v === Number(n) ? 0 : Number(n)); },
   longMore: () => { const k = curKey(), v = day(k).long; if (v) setDaily(k, 'long', Math.min(16, v + 1)); },
   toggleFast: () => { const k = curKey(); setDaily(k, 'fast', !day(k).fast); },
+  toggleFast3: () => { const k = curKey(); setDaily(k, 'fast3', !day(k).fast3); },
   toggleItem: k => { const h = S.settings.hidden || [], ks = [k], off = h.includes(ks[0]);
     setSettings({ hidden: off ? h.filter(x => !ks.includes(x)) : [...h.filter(x => !ks.includes(x)), ...ks] }); },
   gSel: v => { S.gSel = Number(v); render(); },
