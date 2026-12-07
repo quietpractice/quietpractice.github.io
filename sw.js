@@ -1,6 +1,6 @@
 // Offline support: app files are served from the cache and refreshed in the background,
 // so a new version you upload appears the next time the app is opened.
-const CACHE = 'mmp-v3';
+const CACHE = 'mmp-v4';
 const FONT_CACHE = 'mmp-fonts-v1';
 const ASSETS = ['./', './index.html', './app.js', './manifest.webmanifest', './icons/icon-180.png', './icons/icon-192.png', './icons/icon-512.png'];
 
@@ -31,7 +31,7 @@ self.addEventListener('fetch', e => {
   }
 
   if (url.origin !== self.location.origin) return;
-  if (url.pathname.startsWith('/videos')) return;   // the videos page and its files are not part of the app
+  if (url.pathname.startsWith('/videos') || url.pathname.startsWith('/preview')) return;   // the videos page and the preview copy are not part of the app
   const key = req.mode === 'navigate' ? './index.html' : req;
   e.respondWith(caches.open(CACHE).then(async c => {
     const hit = await c.match(key, { ignoreSearch: true });
