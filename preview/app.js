@@ -19,12 +19,9 @@ const store = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } ca
 
 // ---------- content ----------
 const ITEMS = [
-  { k: 'lessons', name: 'Lessons', sub: 'At least once today', type: 'bool', daily: true, reading: true },
-  { k: 'sgita', name: 'Bhagavad Gita', sub: 'At least once today', type: 'bool', daily: true, reading: true, tname: 'Gita' },
-  { k: 'sscoc', name: 'The Second Coming of Christ', sub: 'At least once today', type: 'bool', daily: true, reading: true, tname: 'SCOC' },
-  // "Other" reads as whatever the person types in Settings, e.g. Autobiography of a Yogi
-  { k: 'sother', get name() { return ((S && S.settings.otherTitle) || '').trim() || 'Other reading'; }, sub: 'At least once today', type: 'bool', daily: true, reading: true, get tname() { return this.name; } },
   { k: 'ee', name: 'Energization Exercises', sub: 'EEs', type: 'bool' },
+  { k: 'pray', name: 'Prayer, with deep concentration', sub: '', tname: 'Prayer', type: 'bool' },
+  { k: 'chant', name: 'Chanting', sub: '', type: 'bool' },
   { k: 'tr', name: 'Tense & Relax', sub: 'T&R', type: 'bool', group: 'prelim', short: 'T&R' },
   { k: 'b20', name: '20-20-20 Breathing', sub: 'Breath', type: 'bool', group: 'prelim', short: '20-20-20' },
   { k: 'hongsau', name: 'Hong-Sau', sub: 'Minutes', type: 'mins' },
@@ -34,13 +31,17 @@ const ITEMS = [
   { k: 'k2', name: 'Kriya 2', sub: 'Y / N', type: 'bool' },
   { k: 'k34', name: 'Kriya 3 & 4', sub: 'Y / N', type: 'bool' },
   { k: 'jm', name: 'Jyoti Mudra', sub: '+3 Kriyas', type: 'bool' },
+  { k: 'affirm', name: 'Affirmation', sub: 'At least once today · add yours in Settings', type: 'bool', daily: true },
   { k: 'silence', name: 'Sitting in silence', sub: 'Minutes', type: 'mins' },
-  { k: 'pray', name: 'Prayer, with deep concentration', sub: '', tname: 'Prayer', type: 'bool' },
   { k: 'devotion', name: 'Devotion', sub: 'Practice of devotion', type: 'bool' },
   { k: 'healing', name: 'Healing Technique', sub: 'At least once today', type: 'bool', daily: true },
-  { k: 'affirm', name: 'Affirmation', sub: 'At least once today · add yours in Settings', type: 'bool', daily: true },
+  { k: 'lessons', name: 'Lessons', sub: 'At least once today', type: 'bool', daily: true, reading: true },
+  { k: 'sgita', name: 'Bhagavad Gita', sub: 'At least once today', type: 'bool', daily: true, reading: true, tname: 'Gita' },
+  { k: 'sscoc', name: 'The Second Coming of Christ', sub: 'At least once today', type: 'bool', daily: true, reading: true, tname: 'SCOC' },
+  // "Other" reads as whatever the person types in Settings, e.g. Autobiography of a Yogi
+  { k: 'sother', get name() { return ((S && S.settings.otherTitle) || '').trim() || 'Other reading'; }, sub: 'At least once today', type: 'bool', daily: true, reading: true, get tname() { return this.name; } },
 ];
-const NEW_ITEMS = ['pray', 'devotion', 'healing', 'affirm'];   // added Dec 2026: start switched off
+const NEW_ITEMS = ['pray', 'devotion', 'healing', 'affirm', 'chant'];   // added Dec 2026: start switched off
 const NEW_ITEMS3 = ['sgita', 'sscoc', 'sother'];                // scriptural study, added Dec 2026: start switched off
 // rows that combine several switches; an "any" group counts as done when any one of its switches is ticked
 const GROUPS = { prelim: { title: 'Preliminaries', any: false } };
@@ -139,7 +140,7 @@ const DEMO = new URLSearchParams(location.search).has('demo');
 const PREVIEW = /\/preview\//.test(location.pathname);
 const NS = (PREVIEW ? 'preview.' : '') + (DEMO ? 'demo.' : '');
 const PKEY = NS + 'practiceLog.v1', SKEY = PKEY + '.settings', GKEY = NS + 'gitaQualities.v1';
-const emptySession = () => ({ lessons: false, ee: false, tr: false, b20: false, mm: false, hongsau: 0, kriya: 0, k2: false, k34: false, jm: false, aum: 0, silence: 0, pray: false, devotion: false, savedAt: null });
+const emptySession = () => ({ lessons: false, ee: false, chant: false, tr: false, b20: false, mm: false, hongsau: 0, kriya: 0, k2: false, k34: false, jm: false, aum: 0, silence: 0, pray: false, devotion: false, savedAt: null });
 const emptySleep = () => ({ bed: '22:00', wake: '06:00', wakeups: 0, awake: 0, back: null, rest: null, notes: '', savedAt: null });
 const defaultSettings = () => ({ goal: 450, hidden: ['k2', 'k34', ...NEW_ITEMS, ...NEW_ITEMS3], affirmation: '', readGoal: {}, otherTitle: '', longOn: false, fastOn: false });   // (no migration flags here: see normalizeSettings)
 // Kriya 3 and 4 used to be separate switches; fold any saved choice into the combined one
@@ -153,6 +154,8 @@ function normalizeSettings(st) {
   // The seven newer techniques start switched off, once per phone. ('newOff' must never come from defaultSettings,
   // which is merged in first: an earlier version did that, so the switch-off was skipped and they all showed.)
   if (!st.newOff) { st.hidden = [...st.hidden, ...[...NEW_ITEMS, ...NEW_ITEMS3].filter(k => !st.hidden.includes(k))]; st.newOff = true; }
+  // added later: Chanting starts off; the three study readings, once switched together, start off so each is chosen separately
+  if (!st.newOff4) { st.hidden = [...st.hidden.filter(x => !['chant', ...NEW_ITEMS3].includes(x)), 'chant', ...NEW_ITEMS3]; st.newOff4 = true; }
   return st;
 }
 const shown = () => ITEMS.filter(it => !(S.settings.hidden || []).includes(it.k));
@@ -201,7 +204,7 @@ function seedDemo() {
   [-1, -4].forEach(o => { const kk = keyOf(dayAt(o)); if (practice[kk]) practice[kk].sother = true; });
   practice[keyOf(dayAt(-1))].pickup_sother = { ch: '26', page: '', para: '' };
   store(PKEY, practice);
-  store(SKEY, { goal: 450, hidden: ['k2', 'k34', ...NEW_ITEMS, 'sgita', 'sscoc'], newOff: true, otherTitle: 'Autobiography of a Yogi', longOn: true, fastOn: true });
+  store(SKEY, { goal: 450, hidden: ['k2', 'k34', ...NEW_ITEMS, 'sgita', 'sscoc'], newOff: true, newOff4: true, otherTitle: 'Autobiography of a Yogi', longOn: true, fastOn: true });
   store(GKEY, { anchor: keyOf(dayAt(-5)), anchorIdx: 0, entries, starts: { 0: keyOf(dayAt(-5)) } });
 }
 if (DEMO) seedDemo();
