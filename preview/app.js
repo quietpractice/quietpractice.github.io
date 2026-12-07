@@ -141,7 +141,7 @@ const NS = (PREVIEW ? 'preview.' : '') + (DEMO ? 'demo.' : '');
 const PKEY = NS + 'practiceLog.v1', SKEY = PKEY + '.settings', GKEY = NS + 'gitaQualities.v1';
 const emptySession = () => ({ lessons: false, ee: false, chant: false, tr: false, b20: false, mm: false, hongsau: 0, kriya: 0, k2: false, k34: false, jm: false, aum: 0, silence: 0, pray: false, devotion: false, savedAt: null });
 const emptySleep = () => ({ bed: '22:00', wake: '06:00', wakeups: 0, awake: 0, back: null, rest: null, notes: '', savedAt: null });
-const defaultSettings = () => ({ goal: 450, hidden: ['k2', 'k34', ...NEW_ITEMS, ...NEW_ITEMS3], affirmation: '', readGoal: {}, otherTitle: '', longOn: false, fastOn: false, fast3On: false, xtraOn: false, depthOn: true, presenceOn: true });   // (no migration flags here: see normalizeSettings)
+const defaultSettings = () => ({ goal: 450, hidden: ['k2', 'k34', ...NEW_ITEMS, ...NEW_ITEMS3], affirmation: '', readGoal: {}, otherTitle: '', longOn: false, fastOn: false, fast3On: false, depthOn: true, presenceOn: true });   // (no migration flags here: see normalizeSettings)
 // Kriya 3 and 4 used to be separate switches; fold any saved choice into the combined one
 function normalizeSettings(st) {
   const h = Array.isArray(st.hidden) ? st.hidden : ['k2', 'k34'];
@@ -233,7 +233,7 @@ function day(k) {
   const lessons = typeof d.lessons === 'boolean' ? d.lessons : !!((d.am && d.am.lessons) || (d.pm && d.pm.lessons));
   const sess = x => { const o = { ...emptySession(), ...x }; if (x && typeof x.k34 !== 'boolean') o.k34 = !!(x.k3 || x.k4); return o; };
   const daily = Object.fromEntries(ITEMS.filter(it => it.daily && it.k !== 'lessons').map(it => [it.k, !!d[it.k]]));   // once-a-day switches
-  return { ...daily, long: Number(d.long) || 0, fast: !!d.fast, fast3: !!d.fast3, xk: Number(d.xk) || 0, xmm: Number(d.xmm) || 0, depth: Number(d.depth) || 0, presence: Number(d.presence) || 0, am: sess(d.am), pm: sess(d.pm), sleep: { ...emptySleep(), ...d.sleep }, lessons, pickup: d.pickup || (d.lessonNo || d.lessonPages ? { lesson: d.lessonNo || '', page: d.lessonPages || '', para: '' } : null) };
+  return { ...daily, long: Number(d.long) || 0, fast: !!d.fast, fast3: !!d.fast3, depth: Number(d.depth) || 0, presence: Number(d.presence) || 0, am: sess(d.am), pm: sess(d.pm), sleep: { ...emptySleep(), ...d.sleep }, lessons, pickup: d.pickup || (d.lessonNo || d.lessonPages ? { lesson: d.lessonNo || '', page: d.lessonPages || '', para: '' } : null) };
 }
 function update(k, part, patch, rerender = true) {
   const cur = day(k);
@@ -369,16 +369,10 @@ const dayNav = () => `<button class="ghost" data-a="prevDay" aria-label="Previou
 
 // ---------- views ----------
 // a complete day: both sessions saved, with every technique that's switched on done in each
-// a personal daily Kriya goal (Settings): reaching it in the day, sessions and extras together, completes Kriya for
-// both sessions; e.g. six at a time through the day while recovering from an injury
-const KRIYA_GOALS = [0, 6, 12, 14, 18, 24, 36, 48, 60, 72, 84, 96, 108, 144, 216];
-const dayKriyas = d => (d.am.kriya || 0) + (d.pm.kriya || 0) + (d.xk || 0);   // Kriyas themselves: the Maha Mudra / Jyoti Mudra credits don't count toward the goal
-const kriyaGoalMet = d => !!S.settings.kriyaGoal && dayKriyas(d) >= S.settings.kriyaGoal;
 function dayCheck(d) {
-  const U = units(shown()), at = p => it => it.daily ? d[it.k] : d[p][it.k], kOk = kriyaGoalMet(d);
+  const U = units(shown()), at = p => it => it.daily ? d[it.k] : d[p][it.k];
   const miss = { am: [], pm: [], day: [] };
   U.forEach(u => {
-    if (u.k === 'kriya' && kOk) return;
     if (u.kind === 'twice') { if (!u.done(at('am'))) miss.am.push(u.label); if (!u.done(at('pm'))) miss.pm.push(u.label); }
     else if (!u.done(at('am')) && !u.done(at('pm'))) miss.day.push(u.label);
   });
@@ -425,16 +419,6 @@ function reflectHTML(k) {
     ${st.depthOn && st.presenceOn ? '<div style="border-top:1px solid var(--line)"></div>' : ''}
     ${st.presenceOn ? part('Practicing the presence', 'Remembering God through the day', 'presence', PRESENCE) : ''}</div>`;
 }
-// extra Kriyas and Maha Mudras done through the day, outside the two sessions (e.g. a few at a time while recovering)
-function extraHTML(d) {
-  const ctl = (f, label) => `<div style="display:flex;align-items:center;gap:8px;justify-content:space-between"><span style="font-size:13px;color:#D5DBEA">${label}</span><span style="display:flex;align-items:center;gap:6px">
-    <button class="preset" data-a="xStep" data-v="${f}:-1" aria-label="${label} one fewer" style="width:30px;padding:3px 0;font-size:13px;line-height:1.2" ${d[f] ? '' : 'disabled'}>−</button>
-    <span class="tnum" style="font-size:14px;font-weight:600;min-width:28px;text-align:center;color:${d[f] ? C.gold : C.muted}">${d[f]}</span>
-    <button class="preset" data-a="xStep" data-v="${f}:1" aria-label="${label} one more" style="width:30px;padding:3px 0;font-size:13px;line-height:1.2">+</button></span></div>`;
-  return `<div class="row" style="flex-direction:column;align-items:stretch;gap:8px;padding:12px 16px 14px" role="group" aria-label="Extra through the day">
-    <div style="display:flex;flex-direction:column;gap:1px"><span style="font-size:15px;font-weight:500">Extra through the day</span><span style="font-size:12px;color:var(--muted)">Outside the morning and evening sessions</span></div>
-    ${ctl('xk', 'Kriyas')}${ctl('xmm', 'Maha Mudras')}</div>`;
-}
 // this week (Sunday to Saturday): long meditation in hours, and fasting; saved as soon as they're tapped
 const LONG_HOURS = [3, 4, 5, 6, 8];
 const weekKeys = k => { const base = parseKey(k), today = keyOf(dayAt(0)); return Array.from({ length: 7 }, (_, i) => { const x = new Date(base); x.setDate(base.getDate() - base.getDay() + i); return keyOf(x); }).filter(kk => kk <= today); };
@@ -479,7 +463,7 @@ function weekHTML(k) {
 // the day at a glance: both sessions' progress plus kriyas, silence and sleep
 function reviewHTML(d, list) {
   const U = units(list), get = s => it => it.daily ? d[it.k] : s[it.k];
-  const kOk = kriyaGoalMet(d), count = s => U.filter(u => (u.k === 'kriya' && kOk) || (u.kind === 'twice' ? u.done(get(s)) : u.done(get(d.am)) || u.done(get(d.pm)))).length;
+  const count = s => U.filter(u => u.kind === 'twice' ? u.done(get(s)) : u.done(get(d.am)) || u.done(get(d.pm))).length;
   // under each bar, what that session still lacks (once it's logged); once-a-day items missing from both go under the evening
   const chk = dayCheck(d), missLine = items => items.length ? `<div style="font-size:12px;line-height:1.4;color:#E9D9A8">Missed: ${esc(items.join(', '))}</div>` : '';
   const bar = (label, s, p) => { const n = count(s), miss = s.savedAt ? [...chk.miss[p], ...(p === 'pm' && d.am.savedAt ? chk.miss.day : [])] : [];
@@ -492,7 +476,7 @@ function reviewHTML(d, list) {
   return `<section class="card" aria-label="Review of the day" style="width:100%;padding:16px 18px;display:flex;flex-direction:column;gap:14px">
     ${bar('Morning', d.am, 'am')}${bar('Evening', d.pm, 'pm')}
     <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;padding-top:4px;border-top:1px solid var(--line)">
-      ${tile('Kriyas', kriyaTotal(d.am) + kriyaTotal(d.pm) + d.xk, C.gold)}
+      ${tile('Kriyas', kriyaTotal(d.am) + kriyaTotal(d.pm), C.gold)}
       <div style="display:flex;flex-direction:column;gap:2px;align-items:center;text-align:center"><span class="kicker">Silence</span>
         <span class="serif tnum" style="font-size:24px;color:${C.gold}">${bandLabel(d.am.silence)} · ${bandLabel(d.pm.silence)}</span>
         <span style="font-size:10px;color:var(--muted)">min · AM · PM</span></div>
@@ -531,18 +515,15 @@ function viewToday() {
     }
     if (it.k === 'kriya') {
       const total = kriyaTotal(cur), extra = total !== v;
-      const G = S.settings.kriyaGoal, dayT = dayKriyas(d);
-      const sub = (extra ? `Total ${total} · ${[v && `${v}`, cur.mm && `${MM_KRIYAS} MM`, cur.jm && `${JM_KRIYAS} JM`].filter(Boolean).join(' + ')}` : 'Count') + (G ? ` · today ${dayT} of ${G}${dayT >= G ? ' ✓' : ''}` : '');
-      // same small buttons as the other rows: two rows of counts at the right; − and + under the name for any other number
+      const sub = extra ? `Total ${total} · ${[v && `${v}`, cur.mm && `${MM_KRIYAS} MM`, cur.jm && `${JM_KRIYAS} JM`].filter(Boolean).join(' + ')}` : 'Count';
+      // same small buttons as the other rows: two rows of counts at the right
       const grid = KRIYA_ROWS.map(r => `<div style="display:flex;gap:4px">${r.map(n => `<button class="preset" data-a="setNum" data-v="kriya:${n}" aria-pressed="${v === n}" aria-label="Kriya ${n}" style="width:40px;padding:7px 0;font-size:13px">${n}</button>`).join('')}</div>`).join('');
-      const step = (dd, l) => `<button class="preset" data-a="stepNum" data-v="kriya:${dd}" aria-label="Kriya ${l}" style="width:30px;padding:3px 0;font-size:13px;line-height:1.2;${dd < 0 && !v ? 'opacity:.35' : ''}" ${dd < 0 && !v ? 'disabled' : ''}>${dd < 0 ? '−' : '+'}</button>`;
       const onPreset = KRIYA_ROWS.some(r => r.includes(v));
       return `<div class="row" role="group" aria-label="Kriya count" style="align-items:flex-start;padding:10px 14px 10px 16px">
         <div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;padding-top:2px"><span style="font-size:15px;font-weight:500;line-height:1.25">Kriya<span aria-hidden="true" style="color:var(--gold);font-weight:600;margin-left:1px">*</span></span>
-          <span style="font-size:12px;color:${extra || G ? C.gold : 'var(--muted)'}">${esc(v && !onPreset && !extra ? `Count ${v}` : sub)}</span>
-          <span style="display:flex;gap:4px;margin-top:4px">${step(-1, 'one fewer')}${step(1, 'one more')}</span></div>
+          <span style="font-size:12px;color:${extra ? C.gold : 'var(--muted)'}">${esc(v && !onPreset && !extra ? `Count ${v}` : sub)}</span></div>
         <div style="display:flex;flex-direction:column;gap:6px;flex:none">${grid}</div>
-      </div>` + (S.settings.xtraOn ? extraHTML(d) : '');
+      </div>`;
     }
     if (it.type !== 'bool') {
       const R = RANGES[it.k];
@@ -705,7 +686,7 @@ function viewTrends() {
   let best = 0, run = 0; for (let i = 399; i >= 0; i--) { run = both(keyOf(dayAt(-i))) ? run + 1 : 0; best = Math.max(best, run); }
   const last = Array.from({ length: 14 }, (_, i) => { const kk = keyOf(dayAt(i - 13)); return { kk, x: D[kk] }; });
   const g = (x, p, f) => (x && x[p] && x[p][f]) || 0;
-  const kr = last.map(({ x }) => (x ? kriyaTotal(x.am) + kriyaTotal(x.pm) + (Number(x.xk) || 0) : 0));
+  const kr = last.map(({ x }) => (x ? kriyaTotal(x.am) + kriyaTotal(x.pm) : 0));
   const si = last.map(({ x }) => g(x, 'am', 'silence') + g(x, 'pm', 'silence'));
   const sl = last.map(({ x }) => netSleep(x));
   const avg = a => { const f = a.filter(Boolean); return f.length ? Math.round(f.reduce((p, c) => p + c, 0) / f.length) : 0; };
@@ -742,8 +723,6 @@ function viewSettings() {
       ${ITEMS.filter(it => !it.reading).map(it => { const nm = it.name, on = !(st.hidden || []).includes(it.k);
         return row(esc(nm), it.optional ? 'Not needed for a complete day' : '', sw('toggleItem', it.k, nm, on)) + (it.k === 'affirm' && on ? `<div style="padding:0 16px 14px"><textarea data-i="affirmText" rows="3" maxlength="400" placeholder="Type the affirmation you are practicing…" aria-label="Your affirmation" style="width:100%;box-sizing:border-box">${esc(st.affirmation || '')}</textarea><div style="font-size:12px;color:var(--subtle);margin-top:6px">It appears on your Practice page as a reminder.</div></div>` : ''); }).join('')}
     </div>
-    <div class="card" style="overflow:hidden">${row('Extra Kriyas &amp; Maha Mudras', 'Done through the day, outside the two sessions', sw('toggleWeekly', 'xtra', 'Extra Kriyas and Maha Mudras', !!st.xtraOn))}
-      <div style="border-top:1px solid var(--line)">${row('Daily Kriya goal', st.kriyaGoal ? 'Reaching it in the day completes Kriya, even if done a few at a time' : 'Off · Kriya is needed in both sessions', stepper('kGoalDec', 'kGoalInc', `<span style="font-size:20px">${st.kriyaGoal || 'Off'}</span>`, 'daily Kriya goal'))}</div></div>
     <p style="margin:-8px 4px 0;font-size:12px;line-height:1.5;color:var(--subtle)">Switched-off techniques are hidden from the Practice screen. Anything already logged for them is kept.</p>
     <div class="kicker" style="font-size:12px;margin:4px 0 -8px 4px">Today’s reflection</div>
     <div class="card" style="overflow:hidden">
@@ -1016,8 +995,6 @@ const A = {
   sleepPick: v => { const [f, val] = v.split(':'); update(curKey(), 'sleep', { [f]: val }); },
   saveSleep: () => { update(curKey(), 'sleep', { savedAt: Date.now() }); toast('Sleep saved'); },
   goalInc: () => setSettings({ goal: Math.min(600, S.settings.goal + 15) }),
-  kGoalDec: () => { const i = KRIYA_GOALS.indexOf(S.settings.kriyaGoal || 0); setSettings({ kriyaGoal: KRIYA_GOALS[Math.max(0, i - 1)] }); },
-  kGoalInc: () => { const i = KRIYA_GOALS.indexOf(S.settings.kriyaGoal || 0); setSettings({ kriyaGoal: KRIYA_GOALS[Math.min(KRIYA_GOALS.length - 1, i + 1)] }); },
   goalDec: () => setSettings({ goal: Math.max(240, S.settings.goal - 15) }),
   goTechniques: () => { goTab('settings'); const t = $('#techniques'); if (t && t.scrollIntoView) t.scrollIntoView({ block: 'start' }); },
   setReadGoal: v => { const [k, g] = v.split(':'); setSettings({ readGoal: { ...(S.settings.readGoal || {}), [k]: g } }); },
@@ -1049,7 +1026,6 @@ const A = {
     toast('Pick-up point saved');
   },
   clearPickup: () => { const k = S.pickup; S.pickup = false; setDaily(curKey(), puField(k), Object.fromEntries(PU[k].map(([x]) => [x, '']))); toast('Pick-up point cleared'); },
-  xStep: v => { const [f, n] = v.split(':'), k = curKey(); setDaily(k, f, Math.max(0, Math.min(999, (day(k)[f] || 0) + Number(n)))); },
   stepNum: v => { const [k, n] = v.split(':'), cur = day(curKey())[S.session][k]; update(curKey(), S.session, { [k]: Math.max(0, Math.min(999, cur + Number(n))) }); },
   pickQ: v => {
     const i = Number(v), { idx } = gitaModel();
