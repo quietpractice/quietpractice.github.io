@@ -105,7 +105,7 @@ const OUT = [
 const CYCLE = 14;
 // Maha Mudra counts as 9 kriyas and Jyoti Mudra as 3, added on top of the count you tap
 const MM_KRIYAS = 9, JM_KRIYAS = 3;
-const KRIYA_ROWS = [[12, 14, 24, 36, 48], [60, 72, 84, 96, 108]];
+const KRIYA_ROWS = [[14, 24, 36, 48, 60], [0, 72, 84, 96, 108]];   // 0 = an empty place, so 72 sits under 24
 const kriyaTotal = s => (s ? (s.kriya || 0) + (s.mm ? MM_KRIYAS : 0) + (s.jm ? JM_KRIYAS : 0) : 0);
 // an item counts as done when checked, or when its value reaches its goal (default: anything above 0)
 const isDone = (it, v) => it.type === 'bool' ? !!v : v >= ((RANGES[it.k] && RANGES[it.k].goal) || 1);
@@ -178,7 +178,7 @@ function seedDemo() {
       mm: yes(0.85), kriya: pick([14, 24, 24, 36, 36, 48, 60, 72]), jm: yes(0.8), silence: pick([5, 10, 10, 15, 20, 25, 30]),
       savedAt: at(off, 6, 20 + Math.floor(rnd() * 50)) };
     let pm = { ee: yes(0.7), tr: yes(0.6), b20: yes(0.6), hongsau: pick([5, 10, 10, 15, 20]), aum: pick([0, 0, 5, 10]),
-      mm: yes(0.6), kriya: pick([12, 14, 14, 24, 24, 36]), jm: yes(0.6), silence: pick([0, 5, 5, 10, 15]),
+      mm: yes(0.6), kriya: pick([14, 14, 14, 24, 24, 36]), jm: yes(0.6), silence: pick([0, 5, 5, 10, 15]),
       savedAt: at(off, 20, 40 + Math.floor(rnd() * 55)) };
     am.chant = am.ee; pm.chant = pm.ee; am.pray = am.ee; pm.pray = pm.ee; am.devotion = am.jm; pm.devotion = pm.jm;
     if (i === 2 || i === 5) pm = {};                                       // two missed evenings
@@ -517,7 +517,7 @@ function viewToday() {
       const total = kriyaTotal(cur), extra = total !== v;
       const sub = extra ? `Total ${total} · ${[v && `${v}`, cur.mm && `${MM_KRIYAS} MM`, cur.jm && `${JM_KRIYAS} JM`].filter(Boolean).join(' + ')}` : 'Count';
       // same small buttons as the other rows: two rows of counts at the right
-      const grid = KRIYA_ROWS.map(r => `<div style="display:flex;gap:4px">${r.map(n => `<button class="preset" data-a="setNum" data-v="kriya:${n}" aria-pressed="${v === n}" aria-label="Kriya ${n}" style="width:40px;padding:7px 0;font-size:13px">${n}</button>`).join('')}</div>`).join('');
+      const grid = KRIYA_ROWS.map(r => `<div style="display:flex;gap:4px">${r.map(n => !n ? '<span style="width:40px"></span>' : `<button class="preset" data-a="setNum" data-v="kriya:${n}" aria-pressed="${v === n}" aria-label="Kriya ${n}" style="width:40px;padding:7px 0;font-size:13px">${n}</button>`).join('')}</div>`).join('');
       const onPreset = KRIYA_ROWS.some(r => r.includes(v));
       return `<div class="row" role="group" aria-label="Kriya count" style="align-items:flex-start;padding:10px 14px 10px 16px">
         <div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;padding-top:9px"><span style="font-size:15px;font-weight:500;line-height:1.25">Kriya<span aria-hidden="true" style="color:var(--gold);font-weight:600;margin-left:1px">*</span></span></div>
