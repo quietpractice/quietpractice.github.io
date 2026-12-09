@@ -157,6 +157,8 @@ function normalizeSettings(st) {
   if (!st.newOff4) { st.hidden = [...st.hidden.filter(x => !NEW_ITEMS3.includes(x)), ...NEW_ITEMS3]; st.newOff4 = true; }
   // Prayer and Devotion are now shown unless switched off: turn them on once on phones where they started off
   if (!st.prayOn) { st.hidden = st.hidden.filter(x => x !== 'pray' && x !== 'devotion'); st.prayOn = true; }
+  // the affirmation as last settled (the box saves every keystroke, so the earlier words are remembered here)
+  if (st.affirmCommitted === undefined) { st.affirmCommitted = (st.affirmation || '').trim(); st.affirmFrom = st.affirmFrom || null; }
   return st;
 }
 const shown = () => ITEMS.filter(it => !(S.settings.hidden || []).includes(it.k));
@@ -195,7 +197,9 @@ function seedDemo() {
       savedAt: at(0, 6, 40) }, pm: {}, lessons: true,
       sleep: { ...sleep, bed: '22:25', wake: '05:40', wakeups: 1, awake: 10, back: 'easy', rest: 'ok' } };   // last night: a little short, like most
   }
-  practice[keyOf(dayAt(-1))].pickup = { lesson: '12', page: '3', para: '2' };
+  // a few weeks of steady reading in the Lessons, so the reading log has something to show
+  [[-13, '11', '2', '1'], [-10, '11', '5', '3'], [-7, '11', '8', ''], [-4, '12', '1', '2'], [-1, '12', '3', '2']]
+    .forEach(([o, lesson, page, para]) => { if (practice[keyOf(dayAt(o))]) practice[keyOf(dayAt(o))].pickup = { lesson, page, para }; });
   const entries = {};
   [[0, 'Let go of needing credit at work.'], [3, ''], [1, ''], [2, 'Noticed the urge to correct someone, and waited.'], [0, ''], [3, ''], [2, ''],
    [1, 'Defended my idea too strongly in a meeting.'], [2, ''], [0, ''], [3, 'Thanked a colleague publicly for work I had led.'], [2, ''], [3, ''], [2, '']]
@@ -210,7 +214,7 @@ function seedDemo() {
     if (w % 3) { t.setDate(t.getDate() + 3); practice[keyOf(t)] = { ...(practice[keyOf(t)] || {}), fast: true }; } }
   for (let m = 1; m <= 4; m++) { const t = dayAt(0); t.setDate(10); t.setMonth(t.getMonth() - m); for (let i = 0; i < (m === 3 ? 2 : 3); i++) { const kk = keyOf(t); practice[kk] = { ...(practice[kk] || {}), fast3: true }; t.setDate(t.getDate() + 1); } }
   [-1, -4].forEach(o => { const kk = keyOf(dayAt(o)); if (practice[kk]) practice[kk].sother = true; });
-  practice[keyOf(dayAt(-1))].pickup_sother = { ch: '26', page: '', para: '' };
+  [[-11, '24'], [-6, '25'], [-1, '26']].forEach(([o, ch]) => { if (practice[keyOf(dayAt(o))]) practice[keyOf(dayAt(o))].pickup_sother = { ch, page: '', para: '' }; });
   store(PKEY, practice);
   store(SKEY, { goal: 450, hidden: ['k2', 'k34', ...NEW_ITEMS, 'sgita', 'sscoc'], newOff: true, newOff4: true, prayOn: true, otherTitle: 'Autobiography of a Yogi', longOn: true, fastOn: true, fast3On: true });
   store(GKEY, { anchor: keyOf(dayAt(-5)), anchorIdx: 0, entries, starts: { 0: keyOf(dayAt(-5)) } });
@@ -715,6 +719,20 @@ function viewTrends() {
   </div>`;
 }
 
+function affirmLogHTML(st) {
+  const log = st.affirmLog || []; if (!log.length) return '';
+  const d = k => k ? fmtShort(parseKey(k)) : '';
+  return `<div class="kicker" style="font-size:11px;margin:14px 0 4px">Earlier affirmations</div>
+    ${log.slice().reverse().map(a => `<div style="padding:8px 0;border-top:1px solid var(--line)"><div class="serif" style="font-size:15px;font-style:italic;line-height:1.35;color:#E9D9A8;white-space:pre-wrap">“${esc(a.text)}”</div><div style="font-size:11px;color:var(--subtle);margin-top:2px">${a.from ? `${esc(d(a.from))} – ` : 'Until '}${esc(d(a.to))}</div></div>`).join('')}`;
+}
+// called when the affirmation box is left: words practiced on an earlier day go to the list, with their dates
+function commitAffirmation() {
+  const st = S.settings, now = (st.affirmation || '').trim(), was = (st.affirmCommitted === undefined ? now : st.affirmCommitted).trim(), today = keyOf(dayAt(0));
+  if (now === was) { if (st.affirmCommitted === undefined) setSettings({ affirmCommitted: now, affirmFrom: now ? today : null }); return; }
+  const log = [...(st.affirmLog || [])];
+  if (was && st.affirmFrom !== today) log.push({ text: was, from: st.affirmFrom || null, to: keyOf(dayAt(-1)) });
+  setSettings({ affirmLog: log.slice(-20), affirmCommitted: now, affirmFrom: now ? (st.affirmFrom === today && was ? st.affirmFrom : today) : null });
+}
 function viewSettings() {
   const st = S.settings;
   const row = (title, sub, ctl) => `<div class="row"><div style="flex:1;display:flex;flex-direction:column;gap:1px"><span style="font-size:15px;font-weight:500">${title}</span>${sub ? `<span style="font-size:12px;color:var(--muted)">${sub}</span>` : ''}</div>${ctl}</div>`;
@@ -725,7 +743,7 @@ function viewSettings() {
     <div id="techniques" class="kicker" style="font-size:12px;margin:4px 0 -8px 4px;scroll-margin-top:20px">Techniques I practice</div>
     <div class="card" style="overflow:hidden">
       ${ITEMS.filter(it => !it.reading).map(it => { const nm = it.name, on = !(st.hidden || []).includes(it.k);
-        return row(esc(nm), it.optional ? 'Not needed for a complete day' : '', sw('toggleItem', it.k, nm, on)) + (it.k === 'affirm' && on ? `<div style="padding:0 16px 14px"><textarea data-i="affirmText" rows="3" maxlength="400" placeholder="Type the affirmation you are practicing…" aria-label="Your affirmation" style="width:100%;box-sizing:border-box">${esc(st.affirmation || '')}</textarea><div style="font-size:12px;color:var(--subtle);margin-top:6px">It appears on your Practice page as a reminder.</div></div>` : ''); }).join('')}
+        return row(esc(nm), it.optional ? 'Not needed for a complete day' : '', sw('toggleItem', it.k, nm, on)) + (it.k === 'affirm' && on ? `<div style="padding:0 16px 14px"><textarea data-i="affirmText" rows="3" maxlength="400" placeholder="Type the affirmation you are practicing…" aria-label="Your affirmation" style="width:100%;box-sizing:border-box">${esc(st.affirmation || '')}</textarea><div style="font-size:12px;color:var(--subtle);margin-top:6px">It appears on your Practice page as a reminder.</div>${affirmLogHTML(st)}</div>` : ''); }).join('')}
     </div>
     <p style="margin:-8px 4px 0;font-size:12px;line-height:1.5;color:var(--subtle)">Switched-off techniques are hidden from the Practice screen. Anything already logged for them is kept.</p>
     <div class="kicker" style="font-size:12px;margin:4px 0 -8px 4px">Today’s reflection</div>
@@ -879,9 +897,21 @@ function lastPickup(k = 'lessons') {
   }
   return null;
 }
+// the pick-up points saved for a reading, newest first (each is kept on the day it was saved)
+function pickupLog(k, n = 8) {
+  const out = [];
+  for (const kk of Object.keys(S.data).sort().reverse()) {
+    const p = k === 'lessons' ? day(kk).pickup : (S.data[kk] || {})[puField(k)];
+    if (!p || !PU[k].some(([x]) => p[x])) continue;
+    const lab = pickupLabel(k, p);
+    if (!out.length || out[out.length - 1].lab !== lab) out.push({ kk, lab });
+    if (out.length >= n) break;
+  }
+  return out;
+}
 const pickupLabel = (k, p) => PU[k].filter(([x]) => p[x]).map(([x, l], i) => `${i ? l.toLowerCase() : l} ${p[x]}`).join(' · ');
 function pickupHTML() {
-  const k = S.pickup, F = PU[k], p = lastPickup(k) || {};
+  const k = S.pickup, F = PU[k], p = lastPickup(k) || {}, log = pickupLog(k);
   const f = (id, label, val) => `<label style="display:flex;flex-direction:column;gap:6px;flex:1;min-width:0"><span style="font-size:12px;color:var(--muted)">${label}</span><input id="${id}" type="text" inputmode="numeric" autocomplete="off" maxlength="12" value="${esc(val)}" style="background:#1F3160;border:1px solid rgba(226,190,98,.25);border-radius:10px;padding:12px;font-size:18px;width:100%;outline:none;text-align:center"></label>`;
   return `<div class="sheet" role="dialog" aria-modal="true" aria-label="Record pick-up point">
     <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:18px 20px 6px">
@@ -889,10 +919,14 @@ function pickupHTML() {
       <button data-a="closeSheet" aria-label="Close" class="rbtn" style="width:34px;height:34px;font-size:16px">✕</button>
     </div>
     <div style="display:flex;gap:10px;padding:12px 20px">${F.map(([x, l], i) => f('pu' + i, l, p[x] || '')).join('')}</div>
-    <div style="display:flex;gap:10px;padding:8px 20px calc(env(safe-area-inset-bottom) + 22px)">
+    <div style="display:flex;gap:10px;padding:8px 20px ${log.length ? '6px' : 'calc(env(safe-area-inset-bottom) + 22px)'}">
       <button class="chip" data-a="clearPickup" style="flex:1;padding:14px">Clear</button>
       <button class="primary" data-a="savePickup" style="flex:2;padding:14px">Save</button>
     </div>
+    ${log.length ? `<div style="padding:10px 20px calc(env(safe-area-inset-bottom) + 20px)">
+      <div class="kicker" style="font-size:11px;margin-bottom:6px">Your reading so far</div>
+      <div style="display:flex;flex-direction:column">${log.map(({ kk, lab }) => `<div style="display:flex;justify-content:space-between;gap:12px;padding:7px 0;border-top:1px solid var(--line);font-size:13px"><span style="color:var(--muted);white-space:nowrap">${esc(fmtShort(parseKey(kk)))}</span><span style="text-align:right">${esc(lab)}</span></div>`).join('')}</div>
+    </div>` : ''}
   </div>`;
 }
 function backupSheetHTML() {
@@ -1081,6 +1115,7 @@ document.addEventListener('change', e => {
   if (c === 'bed' || c === 'wake') { if (e.target.value) update(curKey(), 'sleep', { [c]: e.target.value }); }
   else if (c === 'gitaR') A.gitaR(e.target.value);
 });
+document.addEventListener('change', e => { if (e.target.dataset && e.target.dataset.i === 'affirmText') commitAffirmation(); });
 document.addEventListener('input', e => {
   const i = e.target.dataset && e.target.dataset.i; if (!i) return;
   if (i === 'sleepNotes') update(curKey(), 'sleep', { notes: e.target.value }, false);
