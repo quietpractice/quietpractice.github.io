@@ -141,7 +141,7 @@ const NS = (PREVIEW ? 'preview.' : '') + (DEMO ? 'demo.' : '');
 const PKEY = NS + 'practiceLog.v1', SKEY = PKEY + '.settings', GKEY = NS + 'gitaQualities.v1';
 const emptySession = () => ({ lessons: false, ee: false, chant: false, tr: false, b20: false, mm: false, hongsau: 0, kriya: 0, k2: false, k34: false, jm: false, aum: 0, silence: 0, pray: false, devotion: false, savedAt: null });
 const emptySleep = () => ({ bed: '22:00', wake: '06:00', wakeups: 0, awake: 0, back: null, rest: null, notes: '', savedAt: null });
-const defaultSettings = () => ({ goal: 450, hidden: ['k2', 'k34', ...NEW_ITEMS, ...NEW_ITEMS3], affirmation: '', readGoal: {}, otherTitle: '', longOn: false, fastOn: false, fast3On: false, depthOn: true, presenceOn: true });   // (no migration flags here: see normalizeSettings)
+const defaultSettings = () => ({ goal: 450, hidden: ['k2', 'k34', ...NEW_ITEMS, ...NEW_ITEMS3], affirmation: '', readGoal: {}, otherTitle: '', longOn: false, fastOn: false, fast3On: false, depthOn: true, presenceOn: true, sleepOn: true });   // (no migration flags here: see normalizeSettings)
 // Kriya 3 and 4 used to be separate switches; fold any saved choice into the combined one
 function normalizeSettings(st) {
   const h = Array.isArray(st.hidden) ? st.hidden : ['k2', 'k34'];
@@ -475,12 +475,12 @@ function reviewHTML(d, list) {
       <span class="serif tnum" style="font-size:24px;color:${color}">${val}</span></div>`;
   return `<section class="card" aria-label="Review of the day" style="width:100%;padding:16px 18px;display:flex;flex-direction:column;gap:14px">
     ${bar('Morning', d.am, 'am')}${bar('Evening', d.pm, 'pm')}
-    <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;padding-top:4px;border-top:1px solid var(--line)">
+    <div style="display:grid;grid-template-columns:repeat(${sleepOn() ? 3 : 2},minmax(0,1fr));gap:8px;padding-top:4px;border-top:1px solid var(--line)">
       ${tile('Kriyas', kriyaTotal(d.am) + kriyaTotal(d.pm), C.gold)}
       <div style="display:flex;flex-direction:column;gap:2px;align-items:center;text-align:center"><span class="kicker">Silence</span>
         <span class="serif tnum" style="font-size:24px;color:${C.gold}">${bandLabel(d.am.silence)} · ${bandLabel(d.pm.silence)}</span>
         <span style="font-size:10px;color:var(--muted)">min · AM · PM</span></div>
-      <button class="ghost" data-a="tab" data-v="sleep" aria-label="Slept ${sl.savedAt ? fmtHM(net) : 'not logged'}, open Sleep">${tile('Slept', sl.savedAt ? `${Math.floor(net / 60)}:${pad(net % 60)}` : '–', C.moon)}</button>
+      ${sleepOn() ? `<button class="ghost" data-a="tab" data-v="sleep" aria-label="Slept ${sl.savedAt ? fmtHM(net) : 'not logged'}, open Sleep">${tile('Slept', sl.savedAt ? `${Math.floor(net / 60)}:${pad(net % 60)}` : '–', C.moon)}</button>` : ''}
     </div>
   </section>`;
 }
@@ -593,7 +593,7 @@ function viewSleep() {
     <header style="display:flex;flex-direction:column;gap:4px">
       <h1 class="title" style="display:flex;align-items:center;gap:10px">Sleep ${ART.moon}</h1>
       <div style="display:flex;align-items:center;gap:2px;font-size:12px;color:var(--subtle);margin-left:-8px">${dayNav()}</div>
-      <div style="font-size:12px;color:var(--subtle)">The night before this day</div>
+      <div style="font-size:12px;color:var(--subtle)">The night of ${esc(dayAt(S.off - 1).toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' }))} into ${esc(dayAt(S.off).toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' }))}</div>
     </header>
     <div class="card" style="padding:20px 18px;display:flex;flex-direction:column;gap:16px">
       <div style="display:flex;align-items:baseline;justify-content:space-between;gap:8px">
@@ -605,8 +605,8 @@ function viewSleep() {
         <div class="tnum" style="display:flex;justify-content:space-between;font-size:11px;color:var(--subtle)"><span>8 pm</span><span>12 am</span><span>4 am</span><span>8 am</span><span>12 pm</span></div>
       </div>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
-        <label class="field"><span class="kicker">Bedtime</span><input type="time" data-c="bed" value="${sl.bed}"></label>
-        <label class="field"><span class="kicker">Woke up</span><input type="time" data-c="wake" value="${sl.wake}"></label>
+        <label class="field"><span class="kicker">Woke up</span><input type="time" data-c="wake" value="${sl.wake}"><span style="font-size:11px;color:var(--subtle)">${S.off === 0 ? 'This morning' : esc(dayAt(S.off).toLocaleDateString([], { weekday: 'long' })) + ' morning'}</span></label>
+        <label class="field"><span class="kicker">Went to bed</span><input type="time" data-c="bed" value="${sl.bed}"><span style="font-size:11px;color:var(--subtle)">${S.off === 0 ? 'Last night' : 'The night before'} · ${esc(dayAt(S.off - 1).toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' }))}</span></label>
       </div>
     </div>
     <div class="kicker" style="font-size:12px;margin:4px 0 -8px 4px">Continuity</div>
@@ -624,32 +624,35 @@ function viewSleep() {
 function netSleep(x) { return x && x.sleep && x.sleep.savedAt ? Math.max(0, dur(x.sleep.bed, x.sleep.wake) - (x.sleep.awake || 0)) : 0; }
 
 function viewHistory() {
-  const D = S.data; let sleepSum = 0, sleepN = 0, weekKriya = 0; const bars = [], rows = [];
+  const D = S.data, so = sleepOn(), cols = so ? '1.3fr .5fr .5fr .7fr .9fr' : '1.3fr .5fr .5fr .7fr'; let sleepSum = 0, sleepN = 0, weekKriya = 0; const bars = [], rows = [], krs = [];
   for (let i = 0; i < 14; i++) {
     const dd = dayAt(-i), x = D[keyOf(dd)];
     const kr = x ? kriyaTotal(x.am) + kriyaTotal(x.pm) : 0;
     const sm = netSleep(x);
-    rows.push(`<button data-a="openDay" data-v="${-i}" style="width:100%;background:none;border:none;border-top:1px solid var(--line);text-align:left;display:grid;grid-template-columns:1.3fr .5fr .5fr .7fr .9fr;gap:6px;align-items:center;padding:12px 16px;font-size:14px">
+    rows.push(`<button data-a="openDay" data-v="${-i}" style="width:100%;background:none;border:none;border-top:1px solid var(--line);text-align:left;display:grid;grid-template-columns:${cols};gap:6px;align-items:center;padding:12px 16px;font-size:14px">
       <span style="font-weight:500">${i === 0 ? 'Today' : esc(dd.toLocaleDateString([], { weekday: 'short', day: 'numeric' }))}</span>
       <span aria-label="Morning ${x && x.am && x.am.savedAt ? 'logged' : 'not logged'}" style="width:10px;height:10px;border-radius:5px;background:${x && x.am && x.am.savedAt ? C.gold : C.off}"></span>
       <span aria-label="Evening ${x && x.pm && x.pm.savedAt ? 'logged' : 'not logged'}" style="width:10px;height:10px;border-radius:5px;background:${x && x.pm && x.pm.savedAt ? C.gold : C.off}"></span>
-      <span class="tnum gold">${kr || '–'}</span><span class="tnum moon" style="text-align:right">${sm ? fmtHM(sm) : '–'}</span></button>`);
+      <span class="tnum gold">${kr || '–'}</span>${so ? `<span class="tnum moon" style="text-align:right">${sm ? fmtHM(sm) : '–'}</span>` : ''}</button>`);
     if (i < 7) {
       weekKriya += kr; if (sm) { sleepSum += sm; sleepN++; }
-      bars.unshift(`<div style="display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:6px;height:100%"><div class="tnum" style="font-size:10px;color:var(--muted)">${sm ? (sm / 60).toFixed(1) : ''}</div><div style="width:100%;max-width:26px;height:${Math.max(4, Math.min(100, sm / 600 * 100)) * .78}%;border-radius:6px;background:var(--moon);opacity:${i === 0 ? 1 : .55}"></div><div style="font-size:11px;color:var(--muted)">${esc(dd.toLocaleDateString([], { weekday: 'narrow' }))}</div></div>`);
+      krs.unshift({ kr, dd, i });
+      if (so) bars.unshift(`<div style="display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:6px;height:100%"><div class="tnum" style="font-size:10px;color:var(--muted)">${sm ? (sm / 60).toFixed(1) : ''}</div><div style="width:100%;max-width:26px;height:${Math.max(4, Math.min(100, sm / 600 * 100)) * .78}%;border-radius:6px;background:var(--moon);opacity:${i === 0 ? 1 : .55}"></div><div style="font-size:11px;color:var(--muted)">${esc(dd.toLocaleDateString([], { weekday: 'narrow' }))}</div></div>`);
     }
   }
+  // with sleep switched off, the week's bars show kriyas instead
+  if (!so) { const mx = Math.max(1, ...krs.map(o => o.kr)); krs.forEach(({ kr, dd, i }) => bars.push(`<div style="display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:6px;height:100%"><div class="tnum" style="font-size:10px;color:var(--muted)">${kr || ''}</div><div style="width:100%;max-width:26px;height:${Math.max(4, kr / mx * 100) * .78}%;border-radius:6px;background:var(--gold);opacity:${i === 0 ? 1 : .55}"></div><div style="font-size:11px;color:var(--muted)">${esc(dd.toLocaleDateString([], { weekday: 'narrow' }))}</div></div>`)); }
   return `<div class="wrap">
     <header><div style="font-size:13px;color:var(--muted)">Last 7 days</div><h1 class="title">History</h1></header>
     <div class="card" style="padding:18px;display:flex;flex-direction:column;gap:14px">
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
-        <div><div class="kicker">Avg sleep</div><div class="serif" style="font-size:28px;color:var(--moon)">${sleepN ? fmtHM(Math.round(sleepSum / sleepN)) : '–'}</div></div>
+      <div style="display:grid;grid-template-columns:${so ? '1fr 1fr' : '1fr'};gap:12px">
+        ${so ? `<div><div class="kicker">Avg sleep</div><div class="serif" style="font-size:28px;color:var(--moon)">${sleepN ? fmtHM(Math.round(sleepSum / sleepN)) : '–'}</div></div>` : ''}
         <div><div class="kicker">Kriyas this week</div><div class="serif" style="font-size:28px;color:var(--gold)">${weekKriya}</div></div>
       </div>
       <div style="display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px;align-items:end;height:120px">${bars.join('')}</div>
     </div>
     <div class="card" style="overflow:hidden">
-      <div style="display:grid;grid-template-columns:1.3fr .5fr .5fr .7fr .9fr;gap:6px;padding:10px 16px;font-size:11px;color:var(--subtle);text-transform:uppercase;letter-spacing:.06em"><span>Day</span><span>AM</span><span>PM</span><span>Kriya</span><span style="text-align:right">Sleep</span></div>
+      <div style="display:grid;grid-template-columns:${cols};gap:6px;padding:10px 16px;font-size:11px;color:var(--subtle);text-transform:uppercase;letter-spacing:.06em"><span>Day</span><span>AM</span><span>PM</span><span>Kriya</span>${so ? '<span style="text-align:right">Sleep</span>' : ''}</div>
       ${rows.join('')}
     </div>
   </div>`;
@@ -707,7 +710,7 @@ function viewTrends() {
     </div>
     ${block('Kriyas per day', `avg ${avg(kr)}`, grid14(barRow(kr, Math.max(1, ...kr), C.gold)))}
     ${block('Silence per day', `about ${avg(si)} min a day`, grid14(barRow(si, Math.max(1, ...si), '#C9A24A')))}
-    ${block('Sleep', `goal ${fmtHM(goal)}`, grid14(`<div style="position:absolute;left:0;right:0;bottom:${goal / sMax * 100}%;border-top:1px dashed #8C98B8"></div>` + sl.map(v => `<div style="height:${v ? v / sMax * 100 : 2}%;border-radius:3px;background:var(--moon);opacity:${v >= goal ? 1 : .55}"></div>`).join('')))}
+    ${!sleepOn() ? '' : block('Sleep', `goal ${fmtHM(goal)}`, grid14(`<div style="position:absolute;left:0;right:0;bottom:${goal / sMax * 100}%;border-top:1px dashed #8C98B8"></div>` + sl.map(v => `<div style="height:${v ? v / sMax * 100 : 2}%;border-radius:3px;background:var(--moon);opacity:${v >= goal ? 1 : .55}"></div>`).join('')))}
     ${overTimeHTML(block, grid14, barRow, last)}
   </div>`;
 }
@@ -745,7 +748,8 @@ function viewSettings() {
     <p style="margin:-8px 4px 0;font-size:12px;line-height:1.5;color:var(--subtle)">All start switched off. Those switched on appear under “This week” on the Practice page; they don’t affect a complete day.</p>
     <div class="kicker" style="font-size:12px;margin:4px 0 -8px 4px">Sleep</div>
     <div class="card" style="overflow:hidden">
-      ${row('Sleep goal', '', stepper('goalDec', 'goalInc', `<span style="font-size:20px">${fmtHM(st.goal)}</span>`, 'sleep goal'))}
+      ${row('Track sleep', 'Shows the Sleep page', sw('toggleSleep', 'sleep', 'Sleep', st.sleepOn !== false))}
+      ${st.sleepOn !== false ? `<div style="border-top:1px solid var(--line)">${row('Sleep goal', '', stepper('goalDec', 'goalInc', `<span style="font-size:20px">${fmtHM(st.goal)}</span>`, 'sleep goal'))}</div>` : ''}
     </div>
     <div class="kicker" style="font-size:12px;margin:4px 0 -8px 4px">Your data</div>
     <div class="card" style="overflow:hidden">
@@ -951,9 +955,12 @@ function pickerHTML() {
 
 // ---------- render ----------
 const VIEWS = { today: viewToday, sleep: viewSleep, gita: viewGita, journal: viewJournal, trends: viewTrends, history: viewHistory, settings: viewSettings };
-const TABS = [['today', 'Practice'], ['gita', 'Virtues'], ['sleep', 'Sleep'], ['trends', 'Trends'], ['history', 'History']];
+const TABS_ALL = [['today', 'Practice'], ['gita', 'Virtues'], ['sleep', 'Sleep'], ['trends', 'Trends'], ['history', 'History']];
+const sleepOn = () => S.settings.sleepOn !== false;
 function render() {
   const sc = $('#scroll'), top = sc.scrollTop;
+  if (S.tab === 'sleep' && !sleepOn()) S.tab = 'today';
+  const TABS = TABS_ALL.filter(([id]) => id !== 'sleep' || sleepOn());
   sc.innerHTML = VIEWS[S.tab]();
   sc.scrollTop = top;
   $('#tabs').innerHTML = TABS.map(([id, l]) => `<button class="${id}" data-a="tab" data-v="${id}" ${(S.tab === 'journal' ? 'gita' : S.tab) === id ? 'aria-current="page"' : ''}><span aria-hidden="true"></span><span>${l}</span></button>`).join('');
@@ -999,6 +1006,7 @@ const A = {
   goalDec: () => setSettings({ goal: Math.max(240, S.settings.goal - 15) }),
   goTechniques: () => { goTab('settings'); const t = $('#techniques'); if (t && t.scrollIntoView) t.scrollIntoView({ block: 'start' }); },
   setReadGoal: v => { const [k, g] = v.split(':'); setSettings({ readGoal: { ...(S.settings.readGoal || {}), [k]: g } }); },
+  toggleSleep: () => setSettings({ sleepOn: S.settings.sleepOn === false }),
   toggleWeekly: w => setSettings({ [w + 'On']: !S.settings[w + 'On'] }),
   setLong: n => { const k = curKey(), v = day(k).long; setDaily(k, 'long', v === Number(n) ? 0 : Number(n)); },
   longMore: () => { const k = curKey(), v = day(k).long; if (v) setDaily(k, 'long', Math.min(16, v + 1)); },
