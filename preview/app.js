@@ -1124,6 +1124,24 @@ if (PREVIEW) {
   bar.textContent = DEMO ? 'Preview of new features · sample entries' : 'Preview of new features · kept apart from your real record';
   $('#app').insertBefore(bar, $('#scroll'));
 }
+// opened in the browser (not from the Home Screen) on a phone: a small note on how to keep the app; × hides it for good
+(() => {
+  const standalone = navigator.standalone || matchMedia('(display-mode: standalone)').matches;
+  const ua = navigator.userAgent, ios = /iPhone|iPad|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1), android = /Android/.test(ua);
+  const force = new URLSearchParams(location.search).has('installnote');   // for testing on a computer
+  const OFF = NS + 'installNoteOff';
+  if (!force && (standalone || DEMO || !(ios || android) || localStorage.getItem(OFF))) return;
+  const b = t => `<b style="color:#F4D98A;font-weight:600;white-space:nowrap">${t}</b>`;
+  const steps = android && !ios ? `tap ${b('⋮')} at the top right, then ${b('Add to Home screen')}.`
+    : `tap ${b('•••')} at the bottom, then ${b('Share')}, then ${b('Add to Home Screen')}.`;
+  const note = document.createElement('div');
+  note.setAttribute('role', 'note');
+  note.style.cssText = 'display:flex;align-items:center;gap:10px;margin:calc(env(safe-area-inset-top) + 8px) 12px 0;padding:10px 6px 10px 14px;border:1px solid rgba(226,190,98,.55);border-radius:14px;background:rgba(226,190,98,.12);color:#EDE6D3;font-size:14px;line-height:1.45';
+  note.innerHTML = `<span aria-hidden="true" style="font-size:20px;color:#F4D98A">✦</span><span style="flex:1">To keep this app on your phone, ${steps}</span>
+    <button aria-label="Close this note" style="flex:none;width:40px;height:40px;border:none;background:transparent;color:#ACB2C8;font-size:22px;line-height:1">×</button>`;
+  note.querySelector('button').addEventListener('click', () => { try { localStorage.setItem(OFF, '1'); } catch (e) {} note.remove(); });
+  $('#app').insertBefore(note, $('#scroll'));
+})();
 render();
 if (!PREVIEW && 'serviceWorker' in navigator && location.protocol === 'https:') {
   // when a new version takes over, show it at once (only when an older one was running, not on the very first visit)
