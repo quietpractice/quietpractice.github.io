@@ -50,7 +50,10 @@ const PU = { lessons: [['lesson', 'Lesson'], ['page', 'Page'], ['para', 'Para']]
   sscoc: [['disc', 'Discourse'], ['page', 'Page'], ['para', 'Para']], sother: [['ch', 'Chapter'], ['page', 'Page'], ['para', 'Para']] };
 const puField = k => k === 'lessons' ? 'pickup' : 'pickup_' + k;
 const readGoal = k => ((S.settings.readGoal || {})[k]) || (k === 'lessons' ? 'daily' : 'weekly');
-const isWeeklyRead = it => it.reading && readGoal(it.k) === 'weekly';
+// goals: 'daily' (part of a complete day), 'few' (3 times a week) or 'weekly' (once a week); only daily counts toward a complete day
+const isWeeklyRead = it => it.reading && readGoal(it.k) !== 'daily';
+const PER_WEEK = { few: 3, weekly: 1 };
+const GOAL_WORDS = { few: '3 times a week', weekly: 'once a week' };
 // the things a day is measured by: each technique, with an "any" group counted once.
 // kind: 'daily' (once a day: either session), 'twice' (needed in the morning AND in the evening; a missed morning
 // can't be made up in the evening). Readings with a weekly goal aren't part of a complete day.
@@ -435,8 +438,10 @@ const weekKeys = k => { const base = parseKey(k), today = keyOf(dayAt(0)); retur
 const weekReads = rk => weekKeys(curKey()).filter(kk => day(kk)[rk]);
 function readSub(rk) {
   if (!isWeeklyRead(ITEM[rk])) return 'Every day';
-  const days = weekReads(rk), today = keyOf(dayAt(0));
-  return days.length ? `This week: ${days.map(kk => kk === today ? 'today' : parseKey(kk).toLocaleDateString([], { weekday: 'short' })).join(', ')} ✓` : 'Weekly · not yet this week';
+  const days = weekReads(rk), today = keyOf(dayAt(0)), per = PER_WEEK[readGoal(rk)];
+  if (!days.length) return per > 1 ? `${per} times a week · not yet this week` : 'Weekly · not yet this week';
+  const when = days.map(kk => kk === today ? 'today' : parseKey(kk).toLocaleDateString([], { weekday: 'short' })).join(', ');
+  return per > 1 ? `This week: ${when} · ${Math.min(days.length, per)} of ${per}${days.length >= per ? ' ✓' : ''}` : `This week: ${when} ✓`;
 }
 function weekHTML(k) {
   const st = S.settings; if (!st.longOn && !st.fastOn && !st.fast3On) return '';
@@ -556,7 +561,7 @@ function viewToday() {
     const right = `<button data-a="toggle" data-v="${it.k}" aria-label="${esc(it.name)} done" aria-pressed="${!!v}" style="width:30px;height:30px;border-radius:15px;flex:none;display:flex;align-items:center;justify-content:center;border:${v ? 'none' : '1.5px solid #5A6B98'};background:${v ? C.gold : 'transparent'};color:#1A1608;font-size:15px;font-weight:700;margin-right:6px;padding:0">${v ? '✓' : ''}</button>`;
     const line = `<button class="ghost" data-a="toggle" data-v="${it.k}" style="flex:1;min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:1px;padding:10px 0;text-align:left"><span style="font-size:15px;font-weight:500">${esc(it.name)}${it.k === 'affirm' ? '<span style="font-size:13px;font-weight:400;color:var(--muted)"> · 3× or more, loud to soft</span>' : ''}</span>${it.k === 'affirm' && (S.settings.affirmation || '').trim()
       ? `<span class="serif" style="font-size:15px;font-style:italic;line-height:1.35;color:#E9D9A8;white-space:pre-wrap">“${esc(S.settings.affirmation.trim())}”</span>`
-      : `<span style="font-size:12px;color:${it.reading && isWeeklyRead(it) && weekReads(it.k).length ? C.gold : 'var(--muted)'}">${esc(it.reading ? readSub(it.k) : it.sub)}</span>`}</button>${right}`;
+      : `<span style="font-size:12px;color:${it.reading && isWeeklyRead(it) && weekReads(it.k).length >= PER_WEEK[readGoal(it.k)] ? C.gold : 'var(--muted)'}">${esc(it.reading ? readSub(it.k) : it.sub)}</span>`}</button>${right}`;
     if (it.reading) {
       const pu = lastPickup(it.k);
       const label = pu ? `Pick up at ${pickupLabel(it.k, pu)}` : '';
@@ -709,9 +714,9 @@ function overTimeHTML(block, grid14, barRow, last) {
 // reading & study over the last 14 days: one thin bar per reading that is switched on, filled for the days read
 function readingTrendHTML(last) {
   const on = ITEMS.filter(it => it.reading && !(S.settings.hidden || []).includes(it.k)); if (!on.length) return '';
-  const rows = on.map(it => { const n = last.filter(({ kk }) => !!day(kk)[it.k]).length, wk = readGoal(it.k) === 'weekly';
-    const pct = wk ? Math.min(100, n / 2 * 100) : n / 14 * 100;   // a weekly reading's goal is twice in two weeks
-    return `<div style="display:flex;flex-direction:column;gap:6px"><div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px"><span style="font-size:13px;color:var(--ivory)">${esc(it.name)}</span><span style="font-size:12px;color:var(--muted);white-space:nowrap">${wk ? `${n} ${n === 1 ? 'time' : 'times'} · goal once a week` : `${n} of 14 days`}</span></div>
+  const rows = on.map(it => { const n = last.filter(({ kk }) => !!day(kk)[it.k]).length, g = readGoal(it.k), wk = g !== 'daily';
+    const pct = wk ? Math.min(100, n / (PER_WEEK[g] * 2) * 100) : n / 14 * 100;   // the bar fills toward the goal over two weeks
+    return `<div style="display:flex;flex-direction:column;gap:6px"><div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px"><span style="font-size:13px;color:var(--ivory)">${esc(it.name)}</span><span style="font-size:12px;color:var(--muted);white-space:nowrap">${n} of 14 days${wk ? ` · goal ${GOAL_WORDS[g]}` : ''}</span></div>
       <div style="height:8px;border-radius:4px;background:${C.off};overflow:hidden"><div style="height:100%;width:${pct}%;border-radius:4px;background:${C.gold}"></div></div></div>`; }).join('');
   return `<div class="card" style="padding:18px;display:flex;flex-direction:column;gap:14px"><span style="font-size:15px;font-weight:500">Reading &amp; study</span>${rows}</div>`;
 }
@@ -806,11 +811,11 @@ function viewSettings() {
     <div class="kicker" style="font-size:12px;margin:4px 0 -8px 4px">Reading &amp; study</div>
     <div class="card" style="overflow:hidden">
       ${ITEMS.filter(it => it.reading).map(it => { const on = !(st.hidden || []).includes(it.k), g = readGoal(it.k);
-        const goal = on ? `<span role="group" aria-label="Goal for ${esc(it.name)}" style="display:flex;gap:6px;margin-top:6px">${[['daily', 'Every day'], ['weekly', 'Once a week']].map(([v, l]) => `<button class="preset" data-a="setReadGoal" data-v="${it.k}:${v}" aria-pressed="${g === v}" style="padding:4px 10px;font-size:12px;font-weight:500">${l}</button>`).join('')}</span>` : '';
+        const goal = on ? `<div role="group" aria-label="Goal for ${esc(it.name)}" style="display:flex;gap:6px;padding:0 16px 14px;margin-top:-4px">${[['daily', 'Every day'], ['few', '3 times a week'], ['weekly', 'Once a week']].map(([v, l]) => `<button class="preset" data-a="setReadGoal" data-v="${it.k}:${v}" aria-pressed="${g === v}" style="flex:1;padding:6px 4px;font-size:12px;font-weight:500;white-space:nowrap">${l}</button>`).join('')}</div>` : '';
         const title = it.k === 'sother' && on ? `<div style="padding:0 16px 14px"><input data-i="otherTitle" type="text" maxlength="80" value="${esc(st.otherTitle || '')}" placeholder="What are you reading? e.g. Autobiography of a Yogi" aria-label="Name of the other reading" style="width:100%;box-sizing:border-box;background:#1F3160;border:1px solid rgba(226,190,98,.25);border-radius:10px;padding:10px 12px;font-size:15px"></div>` : '';
-        return row(esc(it.k === 'sother' ? 'Other reading' : it.name) + goal, '', sw('toggleItem', it.k, it.name, on)) + title; }).join('')}
+        return `<div style="border-top:1px solid var(--line)">${row(esc(it.k === 'sother' ? 'Other reading' : it.name), '', sw('toggleItem', it.k, it.name, on))}${goal}${title}</div>`; }).join('')}
     </div>
-    <p style="margin:-8px 4px 0;font-size:12px;line-height:1.5;color:var(--subtle)">Each has its own pick-up point on the Practice page. “Every day” readings are part of a complete day; “Once a week” ones show the days read this week.</p>
+    <p style="margin:-8px 4px 0;font-size:12px;line-height:1.5;color:var(--subtle)">Each has its own pick-up point on the Practice page. “Every day” readings are part of a complete day; “3 times a week” and “Once a week” ones show the days read this week.</p>
     <div class="kicker" style="font-size:12px;margin:4px 0 -8px 4px">Each week &amp; month</div>
     <div class="card" style="overflow:hidden">
       ${[['long', 'Long meditation', 'Once a week · 3 to 8 hours'], ['fast', 'Fasting', 'One day a week'], ['fast3', 'Fasting', '3 days, once a month']].map(([w, nm, sub]) => row(nm, sub, sw('toggleWeekly', w, nm, !!st[w + 'On']))).join('')}
