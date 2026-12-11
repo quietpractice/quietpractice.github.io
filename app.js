@@ -272,7 +272,11 @@ const REDUCED = !!(window.matchMedia && window.matchMedia('(prefers-reduced-moti
   .lb.play .lb-raywrap{animation:lbFade 2.4s ease-out both}
   @keyframes lbSpin{to{transform:rotate(360deg)}}
   @keyframes lbFade{from{opacity:0}to{opacity:1}}
-  .lb-glow,.halo-glow{transform-box:fill-box;transform-origin:center;animation:breathe 5s ease-in-out infinite}
+  .lb-glow{transform-box:fill-box;transform-origin:center;animation:breathe 5s ease-in-out infinite}
+  .halo-glow{transform-box:fill-box;transform-origin:center;animation:haloBreathe 5s ease-in-out infinite}
+  .halo-ring{transform-box:fill-box;transform-origin:center;animation:haloTurn 48s linear infinite}
+  @keyframes haloBreathe{0%,100%{opacity:.35;transform:scale(.92)}50%{opacity:1;transform:scale(1.2)}}
+  @keyframes haloTurn{to{transform:rotate(360deg)}}
   @keyframes breathe{0%,100%{opacity:.55;transform:scale(1)}50%{opacity:1;transform:scale(1.1)}}
   .lb-spark{transform-box:fill-box;transform-origin:center;opacity:0;animation:twinkle 2.8s ease-in-out infinite;animation-delay:var(--d)}
   @keyframes twinkle{0%,100%{opacity:0;transform:scale(.3)}50%{opacity:1;transform:scale(1.15)}}
@@ -287,7 +291,7 @@ const REDUCED = !!(window.matchMedia && window.matchMedia('(prefers-reduced-moti
   @keyframes spark{to{transform:translate(var(--x),var(--y)) scale(.2);opacity:0}}
   .shine{animation:shine 1.6s ease-out}
   @keyframes shine{0%{text-shadow:0 0 0 rgba(247,220,138,0);transform:scale(1)}30%{text-shadow:0 0 20px rgba(247,220,138,.95);transform:scale(1.08)}100%{text-shadow:0 0 0 rgba(247,220,138,0);transform:scale(1)}}
-  @media (prefers-reduced-motion: reduce){.lb *,.halo-glow,.shine,.celebrate,.celebrate *{animation:none!important}.lb-spark{opacity:.8}}`;
+  @media (prefers-reduced-motion: reduce){.lb *,.halo-glow,.halo-ring,.shine,.celebrate,.celebrate *{animation:none!important}.lb-spark{opacity:.8}}`;
   const st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
 })();
 
@@ -299,7 +303,7 @@ const ART = {
   meditatorLit: `<svg aria-hidden="true" width="78" height="78" viewBox="0 0 120 120" fill="none" stroke="#F4D98A" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" style="position:relative;overflow:visible">
     <defs><radialGradient id="haloG"><stop offset="0" stop-color="#F7DC8A" stop-opacity=".55"/><stop offset=".55" stop-color="#E2BE62" stop-opacity=".18"/><stop offset="1" stop-color="#E2BE62" stop-opacity="0"/></radialGradient></defs>
     <circle class="halo-glow" cx="60" cy="28" r="36" fill="url(#haloG)" stroke="none"/>
-    <circle cx="60" cy="28" r="20" stroke-opacity=".7"/><circle cx="60" cy="28" r="27" stroke-opacity=".45" stroke-dasharray="2 5"/>
+    <circle cx="60" cy="28" r="20" stroke-opacity=".7"/><circle class="halo-ring" cx="60" cy="28" r="27" stroke-opacity=".55" stroke-dasharray="2 5"/>
     <circle cx="60" cy="28" r="9" fill="rgba(247,220,138,.15)"/><path d="M51 40 Q60 36 69 40"/><path d="M51 40 C46 44 45 52 46 62 C47 70 48 74 50 79"/><path d="M69 40 C74 44 75 52 74 62 C73 70 72 74 70 79"/><path d="M49 45 C42 51 38 58 38 66 C38 72 36 77 33 80"/><path d="M71 45 C78 51 82 58 82 66 C82 72 84 77 87 80"/><circle cx="32" cy="81.5" r="2.4"/><circle cx="88" cy="81.5" r="2.4"/><path d="M24 87 C34 79 50 79 60 83 C70 79 86 79 96 87 C90 95 72 97 60 93 C48 97 30 95 24 87 Z"/><path d="M14 103 H106" stroke-opacity=".5"/></svg>`,
   lotusBloom: (w, play) => {
     const rays = Array.from({ length: 24 }, (_, i) => { const a = i * Math.PI / 12, r1 = 30, r2 = i % 2 ? 72 : 96; return `<path d="M${(100 + r1 * Math.cos(a)).toFixed(1)} ${(54 + r1 * Math.sin(a)).toFixed(1)} L${(100 + r2 * Math.cos(a)).toFixed(1)} ${(54 + r2 * Math.sin(a)).toFixed(1)}"/>`; }).join('');
