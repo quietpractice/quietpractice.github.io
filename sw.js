@@ -1,7 +1,7 @@
 // Offline support: app files are served from the cache and refreshed in the background,
 // so a new version you upload appears the next time the app is opened. Files are always fetched past the
 // browser's own 10-minute cache, so a phone never picks up a stale copy.
-const CACHE = 'mmp-v12';
+const CACHE = 'mmp-v13';
 const FONT_CACHE = 'mmp-fonts-v1';
 const ASSETS = ['./', './index.html', './app.js', './manifest.webmanifest', './icons/icon-180.png', './icons/icon-192.png', './icons/icon-512.png'];
 

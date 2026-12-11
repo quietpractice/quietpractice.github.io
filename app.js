@@ -706,33 +706,35 @@ function overTimeHTML(block, grid14, barRow, last) {
   }
   return out.join('');
 }
-// reading & study over the last 14 days: one row of days per reading that is switched on (a gold dot: read that day)
+// reading & study over the last 14 days: one thin bar per reading that is switched on, filled for the days read
 function readingTrendHTML(last) {
   const on = ITEMS.filter(it => it.reading && !(S.settings.hidden || []).includes(it.k)); if (!on.length) return '';
-  const rows = on.map(it => { const r = last.map(({ kk }) => !!day(kk)[it.k]), n = r.filter(Boolean).length;
-    return `<div style="display:flex;flex-direction:column;gap:6px"><div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px"><span style="font-size:13px;color:var(--ivory)">${esc(it.name)}</span><span style="font-size:12px;color:var(--muted);white-space:nowrap">${readGoal(it.k) === 'weekly' ? `${n} ${n === 1 ? 'time' : 'times'} · goal once a week` : `${n} of 14 days`}</span></div>
-      <div style="display:grid;grid-template-columns:repeat(14,minmax(0,1fr));gap:4px">${r.map(v => `<div style="aspect-ratio:1;border-radius:50%;background:${v ? C.gold : C.off}"></div>`).join('')}</div></div>`; }).join('');
+  const rows = on.map(it => { const n = last.filter(({ kk }) => !!day(kk)[it.k]).length, wk = readGoal(it.k) === 'weekly';
+    const pct = wk ? Math.min(100, n / 2 * 100) : n / 14 * 100;   // a weekly reading's goal is twice in two weeks
+    return `<div style="display:flex;flex-direction:column;gap:6px"><div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px"><span style="font-size:13px;color:var(--ivory)">${esc(it.name)}</span><span style="font-size:12px;color:var(--muted);white-space:nowrap">${wk ? `${n} ${n === 1 ? 'time' : 'times'} · goal once a week` : `${n} of 14 days`}</span></div>
+      <div style="height:8px;border-radius:4px;background:${C.off};overflow:hidden"><div style="height:100%;width:${pct}%;border-radius:4px;background:${C.gold}"></div></div></div>`; }).join('');
   return `<div class="card" style="padding:18px;display:flex;flex-direction:column;gap:14px"><span style="font-size:15px;font-weight:500">Reading &amp; study</span>${rows}</div>`;
 }
-// the virtues over time: the current one and the few before it, each as its two weeks of reflections
-// (the same colours as the strip on the Virtues page), with how many days you triumphed and stayed even
+// the virtues over time: the current one and the few before it. For each, the days practiced, one bar split by how
+// the evening reflections went (growth shows as the bright gold widening from the right), and the percentages
+const VORDER = [0, 1, 2, 3];   // the same order as the Virtues page: No chance on the left, Triumphed on the right
 function virtueTrendHTML() {
-  const E = S.gita.entries || {}, m = gitaModel(), add = (k, n) => keyOf(new Date(parseKey(k).getTime() + n * 864e5));
+  const E = S.gita.entries || {}, m = gitaModel(), add = (k, n) => keyOf(new Date(parseKey(k).getTime() + n * 864e5)), today = keyOf(dayAt(0));
   const stretches = [{ q: m.idx, start: keyOf(dayAt(m.startOff)), now: true }];
   const ks = Object.keys(E).filter(k => E[k] && QUALITIES[E[k].q] && typeof E[k].r === 'number' && k < stretches[0].start).sort().reverse();
   for (const k of ks) { const g = stretches[stretches.length - 1];
     if (!g.now && g.q === E[k].q && (parseKey(g.start) - parseKey(k)) / 864e5 < CYCLE) g.start = k;
     else if (stretches.length < 4) stretches.push({ q: E[k].q, start: k }); else break; }
-  // a past stretch's first reflection may come a day or two after it began; show its fourteen days from that first one
-  const rows = stretches.filter(g => g.now || ks.length).map(g => {
-    const days = Array.from({ length: CYCLE }, (_, i) => { const k = add(g.start, i), e = E[k]; return { k, r: e && e.q === g.q && typeof e.r === 'number' ? e.r : null, future: k > keyOf(dayAt(0)) }; });
-    const cnt = r => days.filter(d => d.r === r).length, q = QUALITIES[g.q], so = days.filter(d => !d.future).length;   // days practiced so far
-    const tally = [3, 2].map(r => `<span style="display:flex;align-items:center;gap:5px"><span class="dot" style="background:${OUT[r].bg}"></span>${OUT[r].label} <span class="tnum" style="color:var(--ivory)">${cnt(r)}</span> of ${so} days</span>`).join('');
-    return `<div style="display:flex;flex-direction:column;gap:6px"><div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px"><span style="font-size:13px;color:var(--ivory)">${esc(q.en)}${g.now ? ' <span style="font-size:11px;color:var(--gold)">· now</span>' : ''}</span><span style="font-size:12px;color:var(--muted);white-space:nowrap">from ${esc(fmtShort(parseKey(g.start)))}</span></div>
-      <div style="display:grid;grid-template-columns:repeat(14,minmax(0,1fr));gap:4px">${days.map(d => `<div style="aspect-ratio:1;border-radius:50%;box-sizing:border-box;${d.r !== null ? `background:${OUT[d.r].bg}` : d.future ? 'border:1px dashed #3A4C7E' : 'background:radial-gradient(circle,#3A4C7E 0 20%,transparent 23%)'}"></div>`).join('')}</div>
-      <div style="display:flex;flex-wrap:wrap;gap:4px 16px;font-size:12px;color:var(--muted)">${tally}</div></div>`; }).join('');
-  const key = OUT.map(o => `<span style="display:flex;align-items:center;gap:5px"><span class="dot" style="background:${o.bg}"></span>${o.label}</span>`).join('');
-  return `<div class="card" style="padding:18px;display:flex;flex-direction:column;gap:14px"><div style="display:flex;flex-direction:column;gap:6px"><span style="font-size:15px;font-weight:500">Virtues</span><div style="display:flex;flex-wrap:wrap;gap:4px 12px;font-size:11px;color:var(--muted)">${key}</div></div>${rows}</div>`;
+  const rows = stretches.map(g => {
+    const keys = Array.from({ length: CYCLE }, (_, i) => add(g.start, i)).filter(k => k <= today);
+    const cnt = [0, 0, 0, 0]; keys.forEach(k => { const e = E[k]; if (e && e.q === g.q && typeof e.r === 'number') cnt[e.r]++; });
+    const n = cnt.reduce((a, b) => a + b, 0), q = QUALITIES[g.q], pc = r => n ? Math.round(cnt[r] / n * 100) : 0;
+    const bar = n ? VORDER.filter(r => cnt[r]).map(r => `<div title="${OUT[r].label} ${pc(r)}%" style="flex:${cnt[r]};background:${OUT[r].bg}"></div>`).join('') : '';
+    return `<div style="display:flex;flex-direction:column;gap:6px"><div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px"><span style="font-size:13px;color:var(--ivory)">${esc(q.en)}${g.now ? ' <span style="font-size:11px;color:var(--gold)">· now</span>' : ''}</span><span style="font-size:12px;color:var(--muted);white-space:nowrap">${keys.length} ${keys.length === 1 ? 'day' : 'days'}${n < keys.length ? ` · ${n} ${n === 1 ? 'reflection' : 'reflections'}` : ''}</span></div>
+      <div style="display:flex;gap:2px;height:12px;border-radius:6px;overflow:hidden;background:${C.off}">${bar}</div>
+      ${n ? `<div style="display:grid;grid-template-columns:repeat(4,1fr);font-size:12px;color:var(--muted)">${VORDER.map(r => `<span class="tnum" style="display:flex;align-items:center;gap:5px"><span class="dot" style="background:${OUT[r].bg}"></span><span style="color:${cnt[r] ? 'var(--ivory)' : 'var(--subtle)'}">${pc(r)}%</span></span>`).join('')}</div>` : ''}</div>`; }).join('');
+  const key = VORDER.map(r => `<span style="display:flex;align-items:center;gap:5px"><span class="dot" style="background:${OUT[r].bg}"></span>${OUT[r].label}</span>`).join('');
+  return `<div class="card" style="padding:18px;display:flex;flex-direction:column;gap:14px"><div style="display:flex;flex-direction:column;gap:6px"><span style="font-size:15px;font-weight:500">Virtues</span><div style="display:grid;grid-template-columns:repeat(4,1fr);font-size:11px;color:var(--muted)">${key}</div></div>${rows}</div>`;
 }
 function viewTrends() {
   const D = S.data, goal = S.settings.goal;
