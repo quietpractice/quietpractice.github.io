@@ -716,8 +716,8 @@ function readingTrendHTML(last) {
   return `<div class="card" style="padding:18px;display:flex;flex-direction:column;gap:14px"><span style="font-size:15px;font-weight:500">Reading &amp; study</span>${rows}</div>`;
 }
 // the virtues over time: the current one and the few before it. For each, the days practiced, one bar split by how
-// the evening reflections went (Triumphed first, so growth shows as the bright gold spreading), and the percentages
-const VORDER = [3, 2, 1, 0];
+// the evening reflections went (growth shows as the bright gold widening from the right), and the percentages
+const VORDER = [0, 1, 2, 3];   // the same order as the Virtues page: No chance on the left, Triumphed on the right
 function virtueTrendHTML() {
   const E = S.gita.entries || {}, m = gitaModel(), add = (k, n) => keyOf(new Date(parseKey(k).getTime() + n * 864e5)), today = keyOf(dayAt(0));
   const stretches = [{ q: m.idx, start: keyOf(dayAt(m.startOff)), now: true }];
