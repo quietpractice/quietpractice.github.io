@@ -726,11 +726,11 @@ function virtueTrendHTML() {
   // a past stretch's first reflection may come a day or two after it began; show its fourteen days from that first one
   const rows = stretches.filter(g => g.now || ks.length).map(g => {
     const days = Array.from({ length: CYCLE }, (_, i) => { const k = add(g.start, i), e = E[k]; return { k, r: e && e.q === g.q && typeof e.r === 'number' ? e.r : null, future: k > keyOf(dayAt(0)) }; });
-    const cnt = r => days.filter(d => d.r === r).length, q = QUALITIES[g.q];
-    const tally = [3, 2].map(r => `<span style="display:flex;align-items:center;gap:5px"><span class="dot" style="background:${OUT[r].bg}"></span>${OUT[r].label} <span class="tnum" style="color:var(--ivory)">${cnt(r)}</span></span>`).join('');
+    const cnt = r => days.filter(d => d.r === r).length, q = QUALITIES[g.q], so = days.filter(d => !d.future).length;   // days practiced so far
+    const tally = [3, 2].map(r => `<span style="display:flex;align-items:center;gap:5px"><span class="dot" style="background:${OUT[r].bg}"></span>${OUT[r].label} <span class="tnum" style="color:var(--ivory)">${cnt(r)}</span> of ${so} days</span>`).join('');
     return `<div style="display:flex;flex-direction:column;gap:6px"><div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px"><span style="font-size:13px;color:var(--ivory)">${esc(q.en)}${g.now ? ' <span style="font-size:11px;color:var(--gold)">· now</span>' : ''}</span><span style="font-size:12px;color:var(--muted);white-space:nowrap">from ${esc(fmtShort(parseKey(g.start)))}</span></div>
       <div style="display:grid;grid-template-columns:repeat(14,minmax(0,1fr));gap:4px">${days.map(d => `<div style="aspect-ratio:1;border-radius:50%;box-sizing:border-box;${d.r !== null ? `background:${OUT[d.r].bg}` : d.future ? 'border:1px dashed #3A4C7E' : 'background:radial-gradient(circle,#3A4C7E 0 20%,transparent 23%)'}"></div>`).join('')}</div>
-      <div style="display:flex;gap:14px;font-size:12px;color:var(--muted)">${tally}</div></div>`; }).join('');
+      <div style="display:flex;flex-wrap:wrap;gap:4px 16px;font-size:12px;color:var(--muted)">${tally}</div></div>`; }).join('');
   const key = OUT.map(o => `<span style="display:flex;align-items:center;gap:5px"><span class="dot" style="background:${o.bg}"></span>${o.label}</span>`).join('');
   return `<div class="card" style="padding:18px;display:flex;flex-direction:column;gap:14px"><div style="display:flex;flex-direction:column;gap:6px"><span style="font-size:15px;font-weight:500">Virtues</span><div style="display:flex;flex-wrap:wrap;gap:4px 12px;font-size:11px;color:var(--muted)">${key}</div></div>${rows}</div>`;
 }
