@@ -714,6 +714,24 @@ function readingTrendHTML(last) {
       <div style="display:grid;grid-template-columns:repeat(14,minmax(0,1fr));gap:4px">${r.map(v => `<div style="aspect-ratio:1;border-radius:50%;background:${v ? C.gold : C.off}"></div>`).join('')}</div></div>`; }).join('');
   return `<div class="card" style="padding:18px;display:flex;flex-direction:column;gap:14px"><span style="font-size:15px;font-weight:500">Reading &amp; study</span>${rows}</div>`;
 }
+// the virtues over time: the current one and the few before it, each as its two weeks of reflections
+// (the same colours as the strip on the Virtues page); no scores, just how each stretch went
+function virtueTrendHTML() {
+  const E = S.gita.entries || {}, m = gitaModel(), add = (k, n) => keyOf(new Date(parseKey(k).getTime() + n * 864e5));
+  const stretches = [{ q: m.idx, start: keyOf(dayAt(m.startOff)), now: true }];
+  const ks = Object.keys(E).filter(k => E[k] && QUALITIES[E[k].q] && typeof E[k].r === 'number' && k < stretches[0].start).sort().reverse();
+  for (const k of ks) { const g = stretches[stretches.length - 1];
+    if (!g.now && g.q === E[k].q && (parseKey(g.start) - parseKey(k)) / 864e5 < CYCLE) g.start = k;
+    else if (stretches.length < 4) stretches.push({ q: E[k].q, start: k }); else break; }
+  // a past stretch's first reflection may come a day or two after it began; show its fourteen days from that first one
+  const rows = stretches.filter(g => g.now || ks.length).map(g => {
+    const days = Array.from({ length: CYCLE }, (_, i) => { const k = add(g.start, i), e = E[k]; return { k, r: e && e.q === g.q && typeof e.r === 'number' ? e.r : null, future: k > keyOf(dayAt(0)) }; });
+    const n = days.filter(d => d.r !== null).length, q = QUALITIES[g.q];
+    return `<div style="display:flex;flex-direction:column;gap:6px"><div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px"><span style="font-size:13px;color:var(--ivory)">${esc(q.en)}${g.now ? ' <span style="font-size:11px;color:var(--gold)">· now</span>' : ''}</span><span style="font-size:12px;color:var(--muted);white-space:nowrap">${esc(fmtShort(parseKey(g.start)))} · ${n} ${n === 1 ? 'reflection' : 'reflections'}</span></div>
+      <div style="display:grid;grid-template-columns:repeat(14,minmax(0,1fr));gap:4px">${days.map(d => `<div style="aspect-ratio:1;border-radius:50%;box-sizing:border-box;${d.r !== null ? `background:${OUT[d.r].bg}` : d.future ? 'border:1px dashed #3A4C7E' : 'background:radial-gradient(circle,#3A4C7E 0 20%,transparent 23%)'}"></div>`).join('')}</div></div>`; }).join('');
+  const key = OUT.map(o => `<span style="display:flex;align-items:center;gap:5px"><span class="dot" style="background:${o.bg}"></span>${o.label}</span>`).join('');
+  return `<div class="card" style="padding:18px;display:flex;flex-direction:column;gap:14px"><span style="font-size:15px;font-weight:500">Virtues</span>${rows}<div style="display:flex;flex-wrap:wrap;gap:6px 14px;font-size:11px;color:var(--muted)">${key}</div></div>`;
+}
 function viewTrends() {
   const D = S.data, goal = S.settings.goal;
   const both = kk => !!(D[kk] && D[kk].am && D[kk].am.savedAt && D[kk].pm && D[kk].pm.savedAt);
@@ -743,6 +761,7 @@ function viewTrends() {
     ${block('Kriyas per day', `avg ${avg(kr)}`, grid14(barRow(kr, Math.max(1, ...kr), C.gold)))}
     ${block('Silence per day', `about ${avg(si)} min a day`, grid14(barRow(si, Math.max(1, ...si), '#C9A24A')))}
     ${readingTrendHTML(last)}
+    ${virtueTrendHTML()}
     ${overTimeHTML(block, grid14, barRow, last)}
     ${!sleepOn() ? '' : `<div class="kicker" style="font-size:12px;margin:8px 0 -8px 4px">Supporting your practice</div>` + block('Sleep', `goal ${fmtHM(goal)}`, grid14(`<div style="position:absolute;left:0;right:0;bottom:${goal / sMax * 100}%;border-top:1px dashed #8C98B8"></div>` + sl.map(v => `<div style="height:${v ? v / sMax * 100 : 2}%;border-radius:3px;background:var(--moon);opacity:${v >= goal ? 1 : .55}"></div>`).join('')))}
   </div>`;
