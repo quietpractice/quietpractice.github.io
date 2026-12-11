@@ -103,6 +103,7 @@ nav#tabs button.sleep[aria-current=page] span:first-child{background:var(--moon)
 <div id="overlay" hidden></div>
 <div id="toast" role="status"></div>
 <input type="file" id="importFile" accept="application/json,.json" class="sr" tabindex="-1" aria-hidden="true">
-<script src="app.js"></script>
+<!-- preview only: a fresh copy of the code on every visit, so the newest preview always shows (no 10-minute browser cache) -->
+<script>document.write('<script src="app.js?v=' + Date.now() + '"><\/script>');</script>
 </body>
 </html>
