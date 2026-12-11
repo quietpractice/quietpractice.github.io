@@ -706,6 +706,14 @@ function overTimeHTML(block, grid14, barRow, last) {
   }
   return out.join('');
 }
+// reading & study over the last 14 days: one row of days per reading that is switched on (a gold dot: read that day)
+function readingTrendHTML(last) {
+  const on = ITEMS.filter(it => it.reading && !(S.settings.hidden || []).includes(it.k)); if (!on.length) return '';
+  const rows = on.map(it => { const r = last.map(({ kk }) => !!day(kk)[it.k]), n = r.filter(Boolean).length;
+    return `<div style="display:flex;flex-direction:column;gap:6px"><div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px"><span style="font-size:13px;color:var(--ivory)">${esc(it.name)}</span><span style="font-size:12px;color:var(--muted);white-space:nowrap">${readGoal(it.k) === 'weekly' ? `${n} ${n === 1 ? 'time' : 'times'} · goal once a week` : `${n} of 14 days`}</span></div>
+      <div style="display:grid;grid-template-columns:repeat(14,minmax(0,1fr));gap:4px">${r.map(v => `<div style="aspect-ratio:1;border-radius:50%;background:${v ? C.gold : C.off}"></div>`).join('')}</div></div>`; }).join('');
+  return `<div class="card" style="padding:18px;display:flex;flex-direction:column;gap:14px"><span style="font-size:15px;font-weight:500">Reading &amp; study</span>${rows}</div>`;
+}
 function viewTrends() {
   const D = S.data, goal = S.settings.goal;
   const both = kk => !!(D[kk] && D[kk].am && D[kk].am.savedAt && D[kk].pm && D[kk].pm.savedAt);
@@ -734,8 +742,9 @@ function viewTrends() {
     </div>
     ${block('Kriyas per day', `avg ${avg(kr)}`, grid14(barRow(kr, Math.max(1, ...kr), C.gold)))}
     ${block('Silence per day', `about ${avg(si)} min a day`, grid14(barRow(si, Math.max(1, ...si), '#C9A24A')))}
-    ${!sleepOn() ? '' : block('Sleep', `goal ${fmtHM(goal)}`, grid14(`<div style="position:absolute;left:0;right:0;bottom:${goal / sMax * 100}%;border-top:1px dashed #8C98B8"></div>` + sl.map(v => `<div style="height:${v ? v / sMax * 100 : 2}%;border-radius:3px;background:var(--moon);opacity:${v >= goal ? 1 : .55}"></div>`).join('')))}
+    ${readingTrendHTML(last)}
     ${overTimeHTML(block, grid14, barRow, last)}
+    ${!sleepOn() ? '' : `<div class="kicker" style="font-size:12px;margin:8px 0 -8px 4px">Supporting your practice</div>` + block('Sleep', `goal ${fmtHM(goal)}`, grid14(`<div style="position:absolute;left:0;right:0;bottom:${goal / sMax * 100}%;border-top:1px dashed #8C98B8"></div>` + sl.map(v => `<div style="height:${v ? v / sMax * 100 : 2}%;border-radius:3px;background:var(--moon);opacity:${v >= goal ? 1 : .55}"></div>`).join('')))}
   </div>`;
 }
 
