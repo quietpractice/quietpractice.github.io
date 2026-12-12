@@ -205,6 +205,8 @@ function seedDemo() {
   // a few weeks of steady reading in the Lessons, so the reading log has something to show
   [[-13, '11', '2', '1'], [-10, '11', '5', '3'], [-7, '11', '8', ''], [-4, '12', '1', '2'], [-1, '12', '3', '2']]
     .forEach(([o, lesson, page, para]) => { if (practice[keyOf(dayAt(o))]) practice[keyOf(dayAt(o))].pickup = { lesson, page, para }; });
+  [[-10, 'Calmness first; the rest follows.'], [-4, 'Small, steady effort every day matters more than great effort now and then.']]
+    .forEach(([o, note]) => { const x = practice[keyOf(dayAt(o))]; if (x && x.pickup) x.pickup.note = note; });
   const entries = {};
   [[0, 'Let go of needing credit at work.'], [3, ''], [1, ''], [2, 'Noticed the urge to correct someone, and waited.'], [0, ''], [3, ''], [2, ''],
    [1, 'Defended my idea too strongly in a meeting.'], [2, ''], [0, ''], [3, 'Thanked a colleague publicly for work I had led.'], [2, ''], [3, ''], [2, '']]
@@ -220,6 +222,7 @@ function seedDemo() {
   for (let m = 1; m <= 4; m++) { const t = dayAt(0); t.setDate(10); t.setMonth(t.getMonth() - m); for (let i = 0; i < (m === 3 ? 2 : 3); i++) { const kk = keyOf(t); practice[kk] = { ...(practice[kk] || {}), fast3: true }; t.setDate(t.getDate() + 1); } }
   [-1, -4].forEach(o => { const kk = keyOf(dayAt(o)); if (practice[kk]) practice[kk].sother = true; });
   [[-11, '24'], [-6, '25'], [-1, '26']].forEach(([o, ch]) => { if (practice[keyOf(dayAt(o))]) practice[keyOf(dayAt(o))].pickup_sother = { ch, page: '', para: '' }; });
+  { const x = practice[keyOf(dayAt(-6))]; if (x && x.pickup_sother) x.pickup_sother.note = 'Even a little sincere practice carries you far.'; }
   store(PKEY, practice);
   store(SKEY, { goal: 450, hidden: ['k2', 'k34', ...NEW_ITEMS, 'sgita', 'sscoc'], newOff: true, newOff4: true, prayOn: true, otherTitle: 'Autobiography of a Yogi', longOn: true, fastOn: true, fast3On: true });
   store(GKEY, { anchor: keyOf(dayAt(-5)), anchorIdx: 0, entries, starts: { 0: keyOf(dayAt(-5)) } });
@@ -592,6 +595,7 @@ function viewToday() {
       ${S.review ? reviewHTML(d, list, k) : ''}
       ${full ? `${ART.lotusBloom(230, playBloom)}<div class="caps" style="font-size:11px;letter-spacing:.2em;text-transform:uppercase;color:#F4D98A;margin-top:-6px">A complete day</div>` : ART.lotus(190, .74)}
       ${hint ? `<div class="serif" style="font-size:17px;font-style:italic;line-height:1.4;color:#E9D9A8;text-align:center;max-width:320px;margin-top:-4px">${esc(hint)}</div>` : ''}
+      ${lineOfTheDay()}
     </div>
   </div>`;
 }
@@ -815,6 +819,7 @@ function viewSettings() {
         const title = it.k === 'sother' && on ? `<div style="padding:0 16px 14px"><input data-i="otherTitle" type="text" maxlength="80" value="${esc(st.otherTitle || '')}" placeholder="What are you reading? e.g. Autobiography of a Yogi" aria-label="Name of the other reading" style="width:100%;box-sizing:border-box;background:#1F3160;border:1px solid rgba(226,190,98,.25);border-radius:10px;padding:10px 12px;font-size:15px"></div>` : '';
         return `<div style="border-top:1px solid var(--line)">${row(esc(it.k === 'sother' ? 'Other reading' : it.name), '', sw('toggleItem', it.k, it.name, on))}${goal}${title}</div>`; }).join('')}
     </div>
+    <div class="card" style="overflow:hidden;margin-top:-8px">${row('Show a line from your reading', 'One of the lines you kept, under the lotus each day', sw('toggleReadLines', 'lines', 'a line from your reading', st.readLinesOn !== false))}</div>
     <p style="margin:-8px 4px 0;font-size:12px;line-height:1.5;color:var(--subtle)">Each has its own pick-up point on the Practice page. “Every day” readings are part of a complete day; “3 times a week” and “Once a week” ones show the days read this week.</p>
     <div class="kicker" style="font-size:12px;margin:4px 0 -8px 4px">Each week &amp; month</div>
     <div class="card" style="overflow:hidden">
@@ -959,16 +964,37 @@ function pickupLog(k, n = 8) {
   const out = [];
   for (const kk of Object.keys(S.data).sort().reverse()) {
     const p = k === 'lessons' ? day(kk).pickup : (S.data[kk] || {})[puField(k)];
-    if (!p || !PU[k].some(([x]) => p[x])) continue;
+    const note = p && typeof p.note === 'string' ? p.note.trim() : '';
+    if (!p || !(PU[k].some(([x]) => p[x]) || note)) continue;
     const lab = pickupLabel(k, p);
-    if (!out.length || out[out.length - 1].lab !== lab) out.push({ kk, lab });
+    if (!out.length || out[out.length - 1].lab !== lab || note) out.push({ kk, lab, note });
     if (out.length >= n) break;
   }
   return out;
 }
 const pickupLabel = (k, p) => PU[k].filter(([x]) => p[x]).map(([x, l], i) => `${i ? l.toLowerCase() : l} ${p[x]}`).join(' · ');
+// lines kept from the reading (the optional box in the pick-up sheet), newest first, from every reading
+function readingLines() {
+  const out = [];
+  for (const kk of Object.keys(S.data).sort().reverse()) for (const k of Object.keys(PU)) {
+    const p = k === 'lessons' ? day(kk).pickup : (S.data[kk] || {})[puField(k)], note = p && typeof p.note === 'string' ? p.note.trim() : '';
+    if (note) out.push({ kk, k, note, lab: pickupLabel(k, p) });
+  }
+  return out;
+}
+// one kept line for the Practice page: the same one all day, a different one each day
+function lineOfTheDay() {
+  if (S.settings.readLinesOn === false) return '';
+  const L = readingLines(); if (!L.length) return '';
+  const n = Math.floor(parseKey(keyOf(dayAt(0))).getTime() / 864e5), x = L[((n % L.length) + L.length) % L.length], it = ITEM[x.k];
+  return `<div style="display:flex;flex-direction:column;align-items:center;gap:6px;max-width:320px;text-align:center;margin-top:6px">
+    <div class="kicker" style="font-size:10px">From your reading</div>
+    <div class="serif" style="font-size:17px;font-style:italic;line-height:1.4;color:#E9D9A8;white-space:pre-wrap">“${esc(x.note)}”</div>
+    <div style="font-size:11px;color:var(--subtle)">${esc(it.tname || it.name)}${x.lab ? ` · ${esc(x.lab)}` : ''} · ${esc(fmtShort(parseKey(x.kk)))}</div></div>`;
+}
 function pickupHTML() {
   const k = S.pickup, F = PU[k], p = lastPickup(k) || {}, log = pickupLog(k);
+  const tp = (S.data[curKey()] || {})[puField(k)], todayNote = tp && typeof tp.note === 'string' ? tp.note : '';
   const f = (id, label, val) => `<label style="display:flex;flex-direction:column;gap:6px;flex:1;min-width:0"><span style="font-size:12px;color:var(--muted)">${label}</span><input id="${id}" type="text" inputmode="numeric" autocomplete="off" maxlength="12" value="${esc(val)}" style="background:#1F3160;border:1px solid rgba(226,190,98,.25);border-radius:10px;padding:12px;font-size:18px;width:100%;outline:none;text-align:center"></label>`;
   return `<div class="sheet" role="dialog" aria-modal="true" aria-label="Record pick-up point">
     <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:18px 20px 6px">
@@ -976,13 +1002,15 @@ function pickupHTML() {
       <button data-a="closeSheet" aria-label="Close" class="rbtn" style="width:34px;height:34px;font-size:16px">✕</button>
     </div>
     <div style="display:flex;gap:10px;padding:12px 20px">${F.map(([x, l], i) => f('pu' + i, l, p[x] || '')).join('')}</div>
+    <label style="display:flex;flex-direction:column;gap:6px;padding:0 20px 6px"><span style="font-size:12px;color:var(--muted)">A thought or line to keep <span style="color:var(--subtle)">(optional)</span></span>
+      <textarea id="puNote" rows="2" maxlength="400" placeholder="Something from today’s reading you want to remember…" style="width:100%;box-sizing:border-box;font-size:15px">${esc(todayNote)}</textarea></label>
     <div style="display:flex;gap:10px;padding:8px 20px ${log.length ? '6px' : 'calc(env(safe-area-inset-bottom) + 22px)'}">
       <button class="chip" data-a="clearPickup" style="flex:1;padding:14px">Clear</button>
       <button class="primary" data-a="savePickup" style="flex:2;padding:14px">Save</button>
     </div>
     ${log.length ? `<div style="padding:10px 20px calc(env(safe-area-inset-bottom) + 20px)">
       <div class="kicker" style="font-size:11px;margin-bottom:6px">Your reading so far</div>
-      <div style="display:flex;flex-direction:column">${log.map(({ kk, lab }) => `<div style="display:flex;justify-content:space-between;gap:12px;padding:7px 0;border-top:1px solid var(--line);font-size:13px"><span style="color:var(--muted);white-space:nowrap">${esc(fmtShort(parseKey(kk)))}</span><span style="text-align:right">${esc(lab)}</span></div>`).join('')}</div>
+      <div style="display:flex;flex-direction:column">${log.map(({ kk, lab, note }) => `<div style="display:flex;justify-content:space-between;gap:12px;padding:7px 0;border-top:1px solid var(--line);font-size:13px"><span style="color:var(--muted);white-space:nowrap">${esc(fmtShort(parseKey(kk)))}</span><span style="text-align:right">${esc(lab)}</span></div>${note ? `<div class="serif" style="font-size:15px;font-style:italic;line-height:1.35;color:#E9D9A8;padding:0 0 8px;white-space:pre-wrap">“${esc(note)}”</div>` : ''}`).join('')}</div>
     </div>` : ''}
   </div>`;
 }
@@ -1097,6 +1125,7 @@ const A = {
   goalDec: () => setSettings({ goal: Math.max(240, S.settings.goal - 15) }),
   goTechniques: () => { goTab('settings'); const t = $('#techniques'); if (t && t.scrollIntoView) t.scrollIntoView({ block: 'start' }); },
   setReadGoal: v => { const [k, g] = v.split(':'); setSettings({ readGoal: { ...(S.settings.readGoal || {}), [k]: g } }); },
+  toggleReadLines: () => setSettings({ readLinesOn: S.settings.readLinesOn === false }),
   toggleSleep: () => setSettings({ sleepOn: S.settings.sleepOn === false }),
   toggleWeekly: w => setSettings({ [w + 'On']: !S.settings[w + 'On'] }),
   setLong: n => { const k = curKey(), v = day(k).long; setDaily(k, 'long', v === Number(n) ? 0 : Number(n)); },
@@ -1122,6 +1151,7 @@ const A = {
   savePickup: () => {
     const k = S.pickup, val = id => ($('#' + id) ? $('#' + id).value.trim() : '');
     const p = Object.fromEntries(PU[k].map(([x], i) => [x, val('pu' + i)]));
+    const note = $('#puNote') ? $('#puNote').value.trim() : ''; if (note) p.note = note;
     S.pickup = false; setDaily(curKey(), puField(k), p);
     toast('Pick-up point saved');
   },
