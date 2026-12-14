@@ -456,7 +456,7 @@ function dayLetters() {
 function barInfo(id, at) {
   if (!S.barSel || S.barSel.id !== id) return '';
   const x = at(S.barSel.i);
-  return `<div style="display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 8px;margin-top:-4px;font-size:13px;color:var(--muted)"><span style="color:var(--pale);font-weight:600">${esc(x.when)}</span><span aria-hidden="true">·</span><span>${esc(x.txt)}</span>${x.off === undefined ? '' : `<button class="ghost" data-a="openDay" data-v="${x.off}" style="margin-left:auto;font-size:13px;font-weight:500;color:var(--gold)">Open this day ›</button>`}</div>`;
+  return `<div style="display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 8px;margin-top:-4px;font-size:13px;color:var(--muted)"><span style="color:var(--pale);font-weight:600">${esc(x.when)}</span><span aria-hidden="true">·</span><span>${esc(x.txt)}</span>${x.off === undefined ? '' : `<button class="ghost" data-a="openDay" data-v="${x.off}${x.page ? '|' + x.page : ''}" style="margin-left:auto;font-size:13px;font-weight:500;color:var(--gold)">Open this day ›</button>`}</div>`;
 }
 
 // ---------- views ----------
@@ -849,9 +849,9 @@ function viewTrends() {
   const sMax = Math.max(goal * 1.25, ...sl);
   const block = (title, right, inner) => `<div class="card" style="padding:18px;display:flex;flex-direction:column;gap:12px"><div style="display:flex;justify-content:space-between;align-items:baseline"><span style="font-size:15px;font-weight:500">${title}</span><span style="font-size:12px;color:var(--muted)">${right}</span></div>${inner}</div>`;
   let cn = 0;
-  const grid14 = (inner, txt) => { const id = 'd' + cn++; return `<div style="position:relative">
+  const grid14 = (inner, txt, page) => { const id = 'd' + cn++; return `<div style="position:relative">
       <div style="position:relative;display:grid;grid-template-columns:repeat(14,minmax(0,1fr));gap:4px;align-items:end;height:80px">${inner}</div>
-      ${txt ? tapCols(id, 14, 4) : ''}</div>${dayLetters()}${txt ? barInfo(id, i => ({ when: fmtDay(dayAt(i - 13)), txt: txt(i), off: i - 13 })) : ''}`; };
+      ${txt ? tapCols(id, 14, 4) : ''}</div>${dayLetters()}${txt ? barInfo(id, i => ({ when: fmtDay(dayAt(i - 13)), txt: txt(i), off: i - 13, page })) : ''}`; };
   return `<div class="wrap">
     <header><div style="font-size:13px;color:var(--muted)">Last 14 days</div><h1 class="title">Trends</h1></header>
     <div class="card" style="padding:18px;display:flex;flex-direction:column;gap:14px">
@@ -867,7 +867,7 @@ function viewTrends() {
     ${readingTrendHTML(last)}
     ${virtueTrendHTML()}
     ${overTimeHTML(block, grid14, barRow, last)}
-    ${!sleepOn() ? '' : `<div class="kicker" style="font-size:12px;margin:8px 0 -8px 4px">Supporting your practice</div>` + block('Sleep', `goal ${fmtHM(goal)}`, grid14(`<div style="position:absolute;left:0;right:0;bottom:${goal / sMax * 100}%;border-top:1px dashed #8C98B8"></div>` + sl.map(v => `<div style="height:${v ? v / sMax * 100 : 2}%;border-radius:3px;background:var(--moon);opacity:${v >= goal ? 1 : .55}"></div>`).join(''), i => sl[i] ? `slept ${fmtHM(sl[i])}` : 'no sleep logged'))}
+    ${!sleepOn() ? '' : `<div class="kicker" style="font-size:12px;margin:8px 0 -8px 4px">Supporting your practice</div>` + block('Sleep', `goal ${fmtHM(goal)}`, grid14(`<div style="position:absolute;left:0;right:0;bottom:${goal / sMax * 100}%;border-top:1px dashed #8C98B8"></div>` + sl.map(v => `<div style="height:${v ? v / sMax * 100 : 2}%;border-radius:3px;background:var(--moon);opacity:${v >= goal ? 1 : .55}"></div>`).join(''), i => sl[i] ? `slept ${fmtHM(sl[i])}` : 'no sleep logged', 'sleep'))}
   </div>`;
 }
 
@@ -1199,7 +1199,7 @@ const A = {
   session: v => { S.session = v; render(); },
   prevDay: () => { S.off = Math.max(-59, S.off - 1); render(); },
   nextDay: () => { S.off = Math.min(0, S.off + 1); render(); },
-  openDay: v => { S.off = Number(v); goTab('today'); },
+  openDay: v => { const [off, page] = String(v).split('|'); S.off = Number(off); goTab(page || 'today'); },   // Trends' sleep chart opens the Sleep page
   toggle: k => { const d = day(curKey()); if (ITEM[k].daily) return setDaily(curKey(), k, !d[k]); update(curKey(), S.session, { [k]: !d[S.session][k] }); },
   inc: k => { const it = ITEM[k], cur = day(curKey())[S.session]; if (it.type === 'bool') return A.toggle(k); update(curKey(), S.session, { [k]: cur[k] + (it.type === 'mins' ? 5 : 1) }); },
   dec: k => { const it = ITEM[k], cur = day(curKey())[S.session]; update(curKey(), S.session, { [k]: Math.max(0, cur[k] - (it.type === 'mins' ? 5 : 1)) }); },
