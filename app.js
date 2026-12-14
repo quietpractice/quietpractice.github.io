@@ -1040,10 +1040,9 @@ function viewGita() {
     <section style="display:flex;flex-direction:column;gap:10px">
       <div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px"><span style="font-size:13px;color:var(--muted)">Your two weeks with ${esc(q.en)}</span><span class="tnum" style="font-size:11px;color:var(--subtle)">${fmtShort(dayAt(startOff))} – ${fmtShort(dayAt(startOff + CYCLE - 1))}</span></div>
       <div style="display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px">${strip}</div>
-      <div style="display:flex;flex-wrap:wrap;gap:6px 14px;font-size:11px;color:var(--muted)">${OUT.map(o => `<span style="display:flex;align-items:center;gap:5px"><span aria-hidden="true" style="width:9px;height:9px;border-radius:5px;background:${o.bg}"></span>${o.label}</span>`).join('')}</div>
+      <div style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px 8px;font-size:11px;color:var(--muted)">${OUT.map((o, i) => `<span class="tnum" style="display:flex;align-items:center;gap:4px;white-space:nowrap"><span aria-hidden="true" style="width:9px;height:9px;border-radius:5px;background:${o.bg}"></span>${o.label} <span style="color:${o.tc};font-weight:600">${tally[i]}</span></span>`).join('')}</div>
     </section>
     <div style="display:flex;flex-direction:column;align-items:center;gap:8px;margin-top:2px">
-      <div class="tnum" style="display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:4px 10px;font-size:12px;color:var(--subtle)">${[3, 2, 1, 0].map(i => `<span>${OUT[i].label} <span style="color:${OUT[i].tc}">${tally[i]}</span></span>`).join('')}</div>
       <button class="ghost" data-a="tab" data-v="journal" style="padding:8px 12px;font-size:14px;font-weight:500;color:var(--gold)">Past reflections ›</button>
       ${ART.lotus(120, .61)}
     </div>
