@@ -347,10 +347,10 @@ const ART = {
   moon: `<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24"><path d="M14 3 A9 9 0 1 0 21 15 A7 7 0 1 1 14 3 Z" fill="#E2BE62" opacity=".75"/></svg>`,
   diya: `<svg aria-hidden="true" width="44" height="44" viewBox="0 0 40 40" fill="none"><circle cx="20" cy="14" r="11" fill="rgba(247,220,138,.12)"/><path d="M20 5 C24 11 25 15 20 20 C15 15 16 11 20 5 Z" fill="#F4D98A"/><path d="M20 12 C21.5 14.5 21.5 16.5 20 18.5 C18.5 16.5 18.5 14.5 20 12 Z" fill="#FBF5E3" opacity=".8"/><path d="M8 24 C10 32 30 32 32 24 Z" stroke="#E2BE62" stroke-width="1.3" stroke-linejoin="round"/><path d="M20 20 V24" stroke="#E2BE62" stroke-width="1.2"/></svg>`,
   battlefield: (() => {
-    const L = [[8, 74], [18, 66], [28, 78], [38, 60], [48, 70], [58, 76], [68, 64], [78, 72], [88, 68], [98, 58], [108, 74], [118, 80]];
+    const L = [[8, 74], [18, 66], [28, 78], [38, 60], [48, 70], [58, 76], [68, 64], [78, 72], [88, 58], [98, 68], [108, 74], [118, 80]];
     const R = L.map(([x, y]) => [360 - x, y]);
     const spears = [...L, ...R].map(([x, y]) => `<path d="M${x} 104 V${y}"/>`).join('');
-    const tips = [...L, ...R].filter(([x]) => ![38, 98, 262, 322].includes(x)).map(([x, y]) => `<path d="M${x} ${y - 4} l2 4 h-4 z"/>`).join('');
+    const tips = [...L, ...R].filter(([x]) => ![38, 88, 272, 322].includes(x)).map(([x, y]) => `<path d="M${x} ${y - 4} l2 4 h-4 z"/>`).join('');
     const shields = [6, 26, 46, 66, 86, 106, 242, 262, 282, 302, 322, 342].map(x => `<path d="M${x} 104 a6 6 0 0 1 12 0"/>`).join('');
     const rays = [20, 40, 60, 80, 100, 120, 140, 160].map(a => { const r = a * Math.PI / 180, c = Math.cos(r), s = Math.sin(r); return `<path d="M${(180 + 58 * c).toFixed(1)} ${(104 - 58 * s).toFixed(1)} L${(180 + 70 * c).toFixed(1)} ${(104 - 70 * s).toFixed(1)}"/>`; }).join('');
     return `<svg aria-hidden="true" viewBox="0 0 360 124" style="width:100%;height:auto;display:block;margin:-4px 0 -6px" fill="none" stroke="#E2BE62" stroke-linecap="round" stroke-linejoin="round">
@@ -360,20 +360,20 @@ const ART = {
       <path d="M0 104 H360" stroke-opacity=".4"/><path d="M24 112 H336" stroke-opacity=".18"/><path d="M70 119 H290" stroke-opacity=".1"/>
       <g stroke-opacity=".5">${spears}${shields}</g>
       <g fill="#E2BE62" stroke="none" opacity=".55">${tips}</g>
-      <path d="M38 60 L52 64 L38 68 Z" fill="rgba(226,190,98,.35)" stroke-opacity=".6"/><path d="M98 58 L112 62 L98 66 Z" fill="rgba(226,190,98,.35)" stroke-opacity=".6"/>
-      <path d="M322 60 L308 64 L322 68 Z" fill="rgba(226,190,98,.35)" stroke-opacity=".6"/><path d="M262 58 L248 62 L262 66 Z" fill="rgba(226,190,98,.35)" stroke-opacity=".6"/>
-      <g stroke-width="1.3">
-        <path d="M118 87 L167 91" stroke-width="1.6"/>
-        <g transform="translate(108 103) scale(1.05)" stroke-opacity=".55" stroke-width="1.3"><path d="M8 -17 C6 -20 5 -24 5 -27 L-2 -25.5 C-4 -26 -4.5 -28 -3 -29 L3 -35 L4 -38.5 L5.6 -35 C9 -31 11 -26 14 -23 C20 -22 26 -22 31 -22.5 C34 -22 35.5 -19 34.5 -16 L33 -13 L33.5 -7 L32.5 0 L30.5 0 L31 -7 L30 -13 C25 -14 18 -14 13 -14 L12.5 -7 L12.8 0 L10.8 0 L10.6 -7 L10 -14 C9 -15 8.5 -16 8 -17 Z" fill="#0E1A36"/><path d="M12 -14 L8.4 -9 L5.4 -8.2 M29 -13.4 L27.2 -7 L28.2 0 M34.5 -19 C39 -17 39.4 -10 37.2 -5.6 M6.2 -33.6 C9 -30 11 -27 13.4 -24.2"/></g>
-        <g transform="translate(98 104) scale(1.05)" stroke-width="1.3"><path d="M8 -17 C6 -20 5 -24 5 -27 L-2 -25.5 C-4 -26 -4.5 -28 -3 -29 L3 -35 L4 -38.5 L5.6 -35 C9 -31 11 -26 14 -23 C20 -22 26 -22 31 -22.5 C34 -22 35.5 -19 34.5 -16 L33 -13 L33.5 -7 L32.5 0 L30.5 0 L31 -7 L30 -13 C25 -14 18 -14 13 -14 L12.5 -7 L12.8 0 L10.8 0 L10.6 -7 L10 -14 C9 -15 8.5 -16 8 -17 Z" fill="#0E1A36"/><path d="M12 -14 L8.4 -9 L5.4 -8.2 M29 -13.4 L27.2 -7 L28.2 0 M34.5 -19 C39 -17 39.4 -10 37.2 -5.6 M6.2 -33.6 C9 -30 11 -27 13.4 -24.2"/><circle cx="0.6" cy="-30.6" r=".7" fill="#E2BE62" stroke="none"/></g>
-        <path d="M174 77 Q138 84 96 75" stroke-opacity=".7" stroke-width=".8"/>
+      <path d="M38 60 L52 64 L38 68 Z" fill="rgba(226,190,98,.35)" stroke-opacity=".6"/><path d="M88 58 L102 62 L88 66 Z" fill="rgba(226,190,98,.35)" stroke-opacity=".6"/>
+      <path d="M322 60 L308 64 L322 68 Z" fill="rgba(226,190,98,.35)" stroke-opacity=".6"/><path d="M272 58 L258 62 L272 66 Z" fill="rgba(226,190,98,.35)" stroke-opacity=".6"/>
+      <g stroke-width=".9" stroke-opacity=".62">
+        <path d="M118 87 L166.4 89" stroke-width="1.05"/>
+        ${[[122, .28], [116, .36], [110, .45], [104, .56]].map(([x, o]) => `<g transform="translate(${x} 104) scale(1.05)" stroke-opacity="${o}" stroke-width=".9"><path d="M8 -17 C6 -20 5 -24 5 -27 L-2 -25.5 C-4 -26 -4.5 -28 -3 -29 L3 -35 L4 -38.5 L5.6 -35 C9 -31 11 -26 14 -23 C20 -22 26 -22 31 -22.5 C34 -22 35.5 -19 34.5 -16 L33 -13 L33.5 -7 L32.5 0 L30.5 0 L31 -7 L30 -13 C25 -14 18 -14 13 -14 L12.5 -7 L12.8 0 L10.8 0 L10.6 -7 L10 -14 C9 -15 8.5 -16 8 -17 Z" fill="#0E1A36"/><path d="M29 -13.4 L27.2 -7 L28.2 0 M34.5 -19 C39 -17 39.4 -10 37.2 -5.6 M6.2 -33.6 C9 -30 11 -27 13.4 -24.2"/></g>`).join('')}
+        <g transform="translate(98 104) scale(1.05)" stroke-width=".9"><path d="M8 -17 C6 -20 5 -24 5 -27 L-2 -25.5 C-4 -26 -4.5 -28 -3 -29 L3 -35 L4 -38.5 L5.6 -35 C9 -31 11 -26 14 -23 C20 -22 26 -22 31 -22.5 C34 -22 35.5 -19 34.5 -16 L33 -13 L33.5 -7 L32.5 0 L30.5 0 L31 -7 L30 -13 C25 -14 18 -14 13 -14 L12.5 -7 L12.8 0 L10.8 0 L10.6 -7 L10 -14 C9 -15 8.5 -16 8 -17 Z" fill="#0E1A36"/><path d="M29 -13.4 L27.2 -7 L28.2 0 M34.5 -19 C39 -17 39.4 -10 37.2 -5.6 M6.2 -33.6 C9 -30 11 -27 13.4 -24.2"/><circle cx="0.6" cy="-30.6" r=".7" fill="rgba(226,190,98,.42)" stroke="none"/></g>
+        ${[[98, .5], [104, .32], [110, .27], [116, .22], [122, .18]].map(([x, o]) => `<path d="M165.5 68.6 Q${((165.5 + x + 4) / 2).toFixed(1)} 79 ${x + 4} 73" stroke-opacity="${o}" stroke-width=".7"/>`).join('')}
         <path d="M166 90 H200 L196 80 H170 Z" fill="#0E1A36"/>
         <circle cx="182" cy="96" r="8" fill="#0E1A36"/>
         <path d="M182 88 V104 M174 96 H190 M176.3 90.3 L187.7 101.7 M187.7 90.3 L176.3 101.7" stroke-opacity=".6" stroke-width="1"/>
-        <circle cx="175" cy="72" r="3.4" fill="#0E1A36"/><path d="M175 75.5 V80"/>
-        <circle cx="187" cy="63" r="3.4" fill="#0E1A36"/><path d="M187 66.5 V80 M187 70 L193 70"/>
-        <path d="M193 56 Q199 68 193 80"/><path d="M193 56 V80" stroke-opacity=".5" stroke-width=".8"/>
-        <path d="M198 80 V36"/><path d="M198 36 L214 41 L198 46 Z" fill="rgba(226,190,98,.45)"/>
+        <path d="M172 72.5 H177 V80 H170 V73.5" fill="#0E1A36" stroke-width=".85"/><g transform="translate(-3 -11.4)"><circle cx="175" cy="71.4" r="5.8" stroke-opacity=".55" stroke-width=".7"/><circle cx="175" cy="71.4" r="3.9" fill="#5C5A4E" stroke-width="1"/></g><path d="M162.6 80 H170" stroke-width=".95"/><path d="M172 63.9 V72.5 M172 72.5 L166.4 75.2 L165.4 79.6 M172 66.2 L165.5 68.6" stroke-width="1.05"/><path transform="rotate(18 172 60)" d="M171 55.9 L172 53.1 L173 55.9 Z" fill="rgba(226,190,98,.42)" stroke-width=".7"/><path d="M167.7 59.2 A4.4 4.4 0 0 1 176.3 61.1 L176.1 62.9 Q175.1 60.8 174.2 59.4 Z" fill="rgba(226,190,98,.42)" stroke-width=".8"/>
+        <g transform="translate(188 54.6) scale(1.15) translate(-187 -63)"><circle cx="187" cy="63" r="3.4" fill="#4A4D52"/><path transform="rotate(18 187 63)" d="M186.3 59.5 L187 57.8 L187.7 59.5 Z" fill="rgba(226,190,98,.42)" stroke-width=".7"/><path d="M183.1 62.4 A3.9 3.9 0 0 1 190.8 64.1 L190.6 65.8 Q189.8 63.8 189 62.5 Z" fill="rgba(226,190,98,.42)" stroke-width=".9"/></g><path d="M188 58.5 V80 M188 62 L191 63.7 L196.6 61.4 M188 61.8 L184.4 64.2 L181.8 62.4"/><path d="M181.5 80 V71.2 Q181.5 69.6 183.1 69.6 H196 V80" fill="#0E1A36"/><g transform="translate(1.4 -6)"><path d="M182.7 67.3 C182.6 65.9 181.2 65.6 179.8 65.9 C178.6 66.1 177.5 66.1 176.5 65.1 C176.7 66.7 177.6 67.8 178.8 68.5 C180.3 69.3 182.8 69 182.7 67.3 Z" fill="rgba(226,190,98,.42)" stroke-width=".8"/><path d="M181.7 66.5 Q181.1 67.3 181.7 68.2" stroke="#0E1A36" stroke-width=".45" stroke-opacity=".7"/></g>
+        <path d="M193 46 Q200.5 63 193 80"/><path d="M193 46 V80" stroke-opacity=".5" stroke-width=".8"/>
+        <path d="M198 85 V36"/><path d="M198 36 L214 41 L198 46 Z" fill="rgba(226,190,98,.45)"/>
       </g></svg>`;
   })(),
 };
@@ -905,8 +905,8 @@ function viewGita() {
     ${ART.battlefield}
     <section class="card" style="padding:18px;display:flex;flex-direction:column;gap:10px">
       <p style="margin:0;font-family:var(--serif);font-style:italic;font-weight:500;font-size:19px;line-height:1.35;color:var(--pale)">“Gathered on the holy field of Kurukshetra, eager to fight, my sons and the sons of Pandu — what did they, O Sanjaya?”</p>
-      <div style="font-size:11px;color:var(--subtle);letter-spacing:.1em;text-transform:uppercase">Gita 1:1 · The blind king asks</div>
-      <p style="margin:0;font-size:13.5px;line-height:1.55;color:#C9D1E4">Read inwardly, the battlefield is your own body and mind. The Kurus are restless habits and desires; the Pandavas are the soul’s discriminating qualities. Each evening, ask the king’s question of yourself: today, what did they?</p>
+      <div style="font-size:11px;color:var(--subtle);letter-spacing:.1em;text-transform:uppercase">Gita 1:1 · Dhritarashtra, the blind king, asks</div>
+      <p style="margin:0;font-size:13.5px;line-height:1.55;color:#C9D1E4">Read inwardly, the battlefield is your own body and mind. On one side stand the crooked tendencies of the senses (the Kurus); on the other, the soul’s discriminating qualities (the Pandavas). Arjuna is you, the devotee; Krishna, his charioteer, is the soul, the divine consciousness within. Rest in the soul, and your chariot of perception stands between the two armies, where both sides can be seen clearly. Dhritarashtra, the blind king, is the mind that cannot see for itself; Sanjaya, who answers him, is honest introspection. Each evening, let your inner Sanjaya answer: today, what did they?</p>
     </section>
     <section style="position:relative;overflow:hidden;background:radial-gradient(120% 80% at 50% 0%,#22366B 0%,#15244A 70%);border:1px solid rgba(226,190,98,.45);border-radius:22px;padding:18px 18px 20px;display:flex;flex-direction:column;gap:14px;box-shadow:0 10px 30px rgba(0,0,0,.25)">
       <div style="display:flex;align-items:center;justify-content:space-between;gap:10px">
