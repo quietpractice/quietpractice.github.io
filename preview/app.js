@@ -675,7 +675,7 @@ function viewToday() {
     <div id="sessionCard" class="card" style="display:grid;grid-template-columns:1fr 1fr;border-radius:14px;padding:4px;gap:4px">${tab('am', 'Morning', status(d.am))}${tab('pm', 'Evening', status(d.pm))}</div>
     ${dayBarHTML(sessionName)}
     <div class="card" style="overflow:hidden">${rows}</div>
-    <button class="ghost" data-a="goTechniques" style="align-self:flex-start;margin:-8px 0 -4px 4px;padding:6px 0;font-size:13px;font-weight:500;color:var(--gold);text-align:left" aria-label="Add Higher Kriya Techniques or change your practices"><span aria-hidden="true" style="font-weight:600">* </span>Add Higher Kriya Techniques or change your practices ›</button>
+    <button class="ghost" data-a="goTechniques" style="align-self:flex-start;margin:-8px 0 -4px 4px;padding:6px 0;font-size:13px;font-weight:500;color:var(--gold);text-align:left" aria-label="Add Higher Kriya Techniques or change practices"><span aria-hidden="true" style="font-weight:600">* </span>Add Higher Kriya Techniques or change practices ›</button>
     <button class="primary" data-a="saveSession">${cur.savedAt ? 'Update' : 'Save'} ${sessionName.toLowerCase()} entry${S.off === 0 ? '' : ` for ${esc(fmtDay(dayAt(S.off)))}`}</button>
     ${S.session === 'pm' ? virtueNudgeHTML() : ''}
     ${readRows ? `<div class="kicker" style="font-size:12px;margin:4px 0 -8px 4px;align-self:flex-start">Reading &amp; study</div><div class="card" style="overflow:hidden">${readRows}</div>
