@@ -442,6 +442,23 @@ function virtueNudgeHTML() {
   return `<button class="ghost" data-a="openVirtue" data-v="${S.off}" style="align-self:center;margin:-8px 0 -4px;padding:6px 8px;font-size:13px;color:var(--muted)">Virtue: <span style="color:var(--gold);font-weight:600">${esc(m.q.en)}</span> · ${r === null ? 'reflect' : esc(OUT[r].label)} <span aria-hidden="true" style="color:var(--gold)">›</span></button>`;
 }
 
+// Trends: tap a bar to see its day. Invisible columns over the bars; the chosen one is lightly outlined and a line
+// under the chart names the day and the value, with a link to open that day. Day letters sit under 14-day charts.
+function tapCols(id, n, gap) {
+  const on = S.barSel && S.barSel.id === id ? S.barSel.i : -1;
+  return `<div style="position:absolute;inset:-4px -2px -2px;display:grid;grid-template-columns:repeat(${n},minmax(0,1fr));gap:${gap - 4}px;padding:0 2px">${Array.from({ length: n }, (_, i) =>
+    `<button class="ghost" data-a="barTap" data-v="${id}:${i}" aria-label="Show this day" aria-pressed="${on === i}" style="border-radius:6px;${on === i ? 'background:rgba(244,227,161,.10);box-shadow:inset 0 0 0 1px rgba(244,227,161,.55)' : ''}"></button>`).join('')}</div>`;
+}
+function dayLetters() {
+  return `<div aria-hidden="true" style="display:grid;grid-template-columns:repeat(14,minmax(0,1fr));gap:4px;margin-top:-6px;text-align:center;font-size:10px;letter-spacing:.02em">${Array.from({ length: 14 }, (_, i) => { const d = dayAt(i - 13);
+    return `<span style="color:${i === 13 ? 'var(--gold)' : 'var(--subtle)'};font-weight:${i === 13 ? 700 : 500}">${d.toLocaleDateString([], { weekday: 'narrow' })}</span>`; }).join('')}</div>`;
+}
+function barInfo(id, at) {
+  if (!S.barSel || S.barSel.id !== id) return '';
+  const x = at(S.barSel.i);
+  return `<div style="display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 8px;margin-top:-4px;font-size:13px;color:var(--muted)"><span style="color:var(--pale);font-weight:600">${esc(x.when)}</span><span aria-hidden="true">·</span><span>${esc(x.txt)}</span>${x.off === undefined ? '' : `<button class="ghost" data-a="openDay" data-v="${x.off}" style="margin-left:auto;font-size:13px;font-weight:500;color:var(--gold)">Open this day ›</button>`}</div>`;
+}
+
 // ---------- views ----------
 // a complete day: both sessions saved, with every technique that's switched on done in each
 function dayCheck(d) {
@@ -757,15 +774,16 @@ function overTimeHTML(block, grid14, barRow, last) {
   const st = S.settings, D = S.data, out = [];
   const has = f => Object.values(D).some(x => x && x[f]);
   const word = (labels, a) => { const f = a.filter(Boolean); return f.length ? labels[Math.round(f.reduce((p, c) => p + c, 0) / f.length) - 1] : '–'; };
-  if (st.depthOn || has('depth')) { const a = last.map(({ kk }) => day(kk).depth); out.push(block('Depth of meditation', `mostly ${word(DEPTH, a).toLowerCase()}`, grid14(barRow(a, 5, '#B9A6E8')))); }
-  if (st.presenceOn || has('presence')) { const a = last.map(({ kk }) => day(kk).presence); out.push(block('Practicing the presence', `mostly ${word(PRESENCE, a).toLowerCase()}`, grid14(barRow(a, 4, '#8FB3E8')))); }
+  if (st.depthOn || has('depth')) { const a = last.map(({ kk }) => day(kk).depth); out.push(block('Depth of meditation', `mostly ${word(DEPTH, a).toLowerCase()}`, grid14(barRow(a, 5, '#B9A6E8'), i => a[i] ? `depth: ${DEPTH[a[i] - 1].toLowerCase()}` : 'not recorded'))); }
+  if (st.presenceOn || has('presence')) { const a = last.map(({ kk }) => day(kk).presence); out.push(block('Practicing the presence', `mostly ${word(PRESENCE, a).toLowerCase()}`, grid14(barRow(a, 4, '#8FB3E8'), i => a[i] ? `presence: ${PRESENCE[a[i] - 1].toLowerCase()}` : 'not recorded'))); }
   // weeks run Sunday to Saturday; the latest is this one
   const weeks = Array.from({ length: 12 }, (_, i) => { const t = dayAt(0); t.setDate(t.getDate() - t.getDay() - 7 * (11 - i)); return weekKeys(keyOf(t)); });
   const wkLabel = '<div style="display:flex;justify-content:space-between;font-size:11px;color:var(--muted);margin-top:-4px"><span>12 weeks ago</span><span>this week</span></div>';
-  const grid12 = inner => `<div style="display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:5px;align-items:end;height:64px">${inner}</div>`;
+  let wn = 0;
+  const grid12 = (inner, txt) => { const id = 'w' + wn++; return `<div style="position:relative"><div style="display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:5px;align-items:end;height:64px">${inner}</div>${txt ? tapCols(id, 12, 5) : ''}</div>${txt ? barInfo(id, i => ({ when: 'Week of ' + fmtShort(parseKey(weeks[i][0])), txt: txt(i) })) : ''}`; };
   if (st.longOn || has('long')) {
     const h = weeks.map(w => w.reduce((m, kk) => Math.max(m, day(kk).long), 0)), n = h.filter(Boolean).length;
-    out.push(block('Long meditation', `${n} of 12 weeks`, grid12(h.map(v => `<div title="${v} h" style="height:${v ? Math.max(8, v / 10 * 100) : 3}%;border-radius:3px;background:${v ? C.gold : C.off}"></div>`).join('')) + wkLabel));
+    out.push(block('Long meditation', `${n} of 12 weeks`, grid12(h.map(v => `<div title="${v} h" style="height:${v ? Math.max(8, v / 10 * 100) : 3}%;border-radius:3px;background:${v ? C.gold : C.off}"></div>`).join(''), i => h[i] ? `${h[i]} h of long meditation` : 'no long meditation') + wkLabel));
   }
   const dots = (arr, on) => `<div style="display:grid;grid-template-columns:repeat(${arr.length},minmax(0,1fr));gap:5px">${arr.map(v => `<div style="aspect-ratio:1;border-radius:50%;background:${on(v) ? C.gold : v ? '#8F7740' : C.off}"></div>`).join('')}</div>`;
   if (st.fastOn || has('fast')) { const f = weeks.map(w => w.some(kk => day(kk).fast)); out.push(block('Fasting · one day a week', `${f.filter(Boolean).length} of 12 weeks`, dots(f, v => v) + wkLabel)); }
@@ -821,7 +839,10 @@ function viewTrends() {
   const barRow = (arr, max, color) => arr.map(v => `<div style="height:${v ? Math.max(4, v / max * 100) : 2}%;border-radius:3px;background:${color}"></div>`).join('');
   const sMax = Math.max(goal * 1.25, ...sl);
   const block = (title, right, inner) => `<div class="card" style="padding:18px;display:flex;flex-direction:column;gap:12px"><div style="display:flex;justify-content:space-between;align-items:baseline"><span style="font-size:15px;font-weight:500">${title}</span><span style="font-size:12px;color:var(--muted)">${right}</span></div>${inner}</div>`;
-  const grid14 = inner => `<div style="position:relative;display:grid;grid-template-columns:repeat(14,minmax(0,1fr));gap:4px;align-items:end;height:80px">${inner}</div>`;
+  let cn = 0;
+  const grid14 = (inner, txt) => { const id = 'd' + cn++; return `<div style="position:relative">
+      <div style="position:relative;display:grid;grid-template-columns:repeat(14,minmax(0,1fr));gap:4px;align-items:end;height:80px">${inner}</div>
+      ${txt ? tapCols(id, 14, 4) : ''}</div>${dayLetters()}${txt ? barInfo(id, i => ({ when: fmtDay(dayAt(i - 13)), txt: txt(i), off: i - 13 })) : ''}`; };
   return `<div class="wrap">
     <header><div style="font-size:13px;color:var(--muted)">Last 14 days</div><h1 class="title">Trends</h1></header>
     <div class="card" style="padding:18px;display:flex;flex-direction:column;gap:14px">
@@ -832,12 +853,12 @@ function viewTrends() {
       <div style="display:grid;grid-template-columns:repeat(14,minmax(0,1fr));gap:4px">${last.map(({ kk }) => `<div style="aspect-ratio:1;border-radius:50%;background:${both(kk) ? C.gold : one(kk) ? '#8F7740' : C.off}"></div>`).join('')}</div>
       <div style="display:flex;gap:14px;font-size:11px;color:var(--muted)"><span style="display:flex;align-items:center;gap:5px"><span class="dot" style="background:var(--gold)"></span>Both sessions</span><span style="display:flex;align-items:center;gap:5px"><span class="dot" style="background:#8F7740"></span>One</span><span style="display:flex;align-items:center;gap:5px"><span class="dot" style="background:${C.off}"></span>None</span></div>
     </div>
-    ${block('Kriyas per day', `avg ${avg(kr)}`, grid14(barRow(kr, Math.max(1, ...kr), C.gold)))}
-    ${block('Silence per day', `about ${avg(si)} min a day`, grid14(barRow(si, Math.max(1, ...si), '#C9A24A')))}
+    ${block('Kriyas per day', `avg ${avg(kr)}`, grid14(barRow(kr, Math.max(1, ...kr), C.gold), i => kr[i] ? `${kr[i]} Kriyas` : 'no Kriyas logged'))}
+    ${block('Silence per day', `about ${avg(si)} min a day`, grid14(barRow(si, Math.max(1, ...si), '#C9A24A'), i => si[i] ? `${si[i]} min of silence` : 'no silence logged'))}
     ${readingTrendHTML(last)}
     ${virtueTrendHTML()}
     ${overTimeHTML(block, grid14, barRow, last)}
-    ${!sleepOn() ? '' : `<div class="kicker" style="font-size:12px;margin:8px 0 -8px 4px">Supporting your practice</div>` + block('Sleep', `goal ${fmtHM(goal)}`, grid14(`<div style="position:absolute;left:0;right:0;bottom:${goal / sMax * 100}%;border-top:1px dashed #8C98B8"></div>` + sl.map(v => `<div style="height:${v ? v / sMax * 100 : 2}%;border-radius:3px;background:var(--moon);opacity:${v >= goal ? 1 : .55}"></div>`).join('')))}
+    ${!sleepOn() ? '' : `<div class="kicker" style="font-size:12px;margin:8px 0 -8px 4px">Supporting your practice</div>` + block('Sleep', `goal ${fmtHM(goal)}`, grid14(`<div style="position:absolute;left:0;right:0;bottom:${goal / sMax * 100}%;border-top:1px dashed #8C98B8"></div>` + sl.map(v => `<div style="height:${v ? v / sMax * 100 : 2}%;border-radius:3px;background:var(--moon);opacity:${v >= goal ? 1 : .55}"></div>`).join(''), i => sl[i] ? `slept ${fmtHM(sl[i])}` : 'no sleep logged'))}
   </div>`;
 }
 
@@ -1150,7 +1171,7 @@ function render() {
   const ov = $('#overlay');
   if (S.picker || S.pickup || S.sheet) { ov.innerHTML = S.sheet ? backupSheetHTML() : S.pickup ? pickupHTML() : pickerHTML(); ov.hidden = false; } else { ov.hidden = true; ov.innerHTML = ''; }
 }
-function goTab(t) { S.tab = t; S.picker = false; S.pickup = false; S.sheet = null; render(); $('#scroll').scrollTop = 0; }
+function goTab(t) { S.tab = t; S.barSel = null; S.picker = false; S.pickup = false; S.sheet = null; render(); $('#scroll').scrollTop = 0; }
 
 // ---------- actions ----------
 const curKey = () => keyOf(dayAt(S.off));
@@ -1203,6 +1224,7 @@ const A = {
   toggleItem: k => { const h = S.settings.hidden || [], ks = [k], off = h.includes(ks[0]);
     setSettings({ hidden: off ? h.filter(x => !ks.includes(x)) : [...h.filter(x => !ks.includes(x)), ...ks] }); },
   gSel: v => { S.gSel = Number(v); render(); },
+  barTap: v => { const [id, i] = v.split(':'); S.barSel = S.barSel && S.barSel.id === id && S.barSel.i === +i ? null : { id, i: +i }; render(); },
   gSelUp: v => { S.gSel = Number(v); render(); const c = $('#reflCard'); if (c) c.scrollIntoView({ behavior: 'smooth', block: 'start' }); },
   gitaR: v => {
     const { rOf, selKey } = gitaModel(), was = rOf(selKey);
