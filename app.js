@@ -533,11 +533,16 @@ function weekHTML(k) {
     const v = d.long, done = keys.filter(kk => day(kk).long > 0), other = done.filter(kk => kk !== k);
     const short = kk => kk === today ? 'today' : parseKey(kk).toLocaleDateString([], { weekday: 'short' });
     const sub = done.length ? `This week: ${done.length} · ${done.map(kk => `${short(kk)} ${day(kk).long} h`).join(' · ')} ✓` : 'Not yet this week';
+    // last week too (weeks run Sunday to Saturday, so early in a week "this week" looks nearly empty)
+    const pw = parseKey(keys[0]); pw.setDate(pw.getDate() - 7);
+    const prev = weekKeys(keyOf(pw)).filter(kk => day(kk).long > 0);
+    const prevLine = prev.length ? `Last week: ${prev.length} · ${prev.map(kk => `${parseKey(kk).toLocaleDateString([], { weekday: 'short' })} ${day(kk).long} h`).join(' · ')}` : '';
     const btns = LONG_HOURS.map(n => `<button class="preset" data-a="setLong" data-v="${n}" aria-pressed="${v === n}" aria-label="Long meditation ${n} hours" style="width:40px;padding:7px 0;font-size:13px">${n}</button>`).join('')
       + `<button class="preset" data-a="longMore" aria-label="One hour more" style="width:40px;padding:7px 0;font-size:13px;opacity:${v ? 1 : .35}" ${v ? '' : 'disabled'}>+1</button>`;
     rows.push(`<div class="row" style="flex-direction:column;align-items:stretch;gap:8px;padding:12px 16px 14px" role="group" aria-label="Long meditation, hours">
-      <div style="display:flex;flex-direction:column;gap:1px"><span style="font-size:15px;font-weight:500">Long meditation</span><span style="font-size:12px;color:${v || other.length ? C.gold : 'var(--muted)'}">${esc(sub)}</span></div>
-      <div style="display:flex;gap:4px;align-items:center">${btns}<span style="font-size:12px;color:var(--muted);margin-left:4px">hours</span></div></div>`);
+      <div style="display:flex;flex-direction:column;gap:1px"><span style="font-size:15px;font-weight:500">Long meditation</span><span style="font-size:12px;color:${v || other.length ? C.gold : 'var(--muted)'}">${esc(sub)}</span>${prevLine ? `<span style="font-size:12px;color:var(--muted)">${esc(prevLine)}</span>` : ''}</div>
+      <div style="display:flex;gap:4px;align-items:center">${btns}<span style="font-size:12px;color:var(--muted);margin-left:4px">hours</span></div>
+      <button class="ghost" data-a="goLongTrend" style="align-self:flex-start;padding:2px 0 0;font-size:12px;font-weight:500;color:var(--gold)">See more weeks on Trends ›</button></div>`);
   }
   // fasting: one day a week, and/or three days once a month; each tap marks the day being viewed
   const fastRow = (field, act, title, sub, on) => `<div class="row"><button class="ghost" data-a="${act}" style="flex:1;min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:1px;padding:10px 0;text-align:left"><span style="font-size:15px;font-weight:500">${title}</span><span style="font-size:12px;color:${sub[1] ? C.gold : 'var(--muted)'}">${esc(sub[0])}</span></button>
@@ -1228,6 +1233,7 @@ const A = {
   toggleItem: k => { const h = S.settings.hidden || [], ks = [k], off = h.includes(ks[0]);
     setSettings({ hidden: off ? h.filter(x => !ks.includes(x)) : [...h.filter(x => !ks.includes(x)), ...ks] }); },
   gSel: v => { S.gSel = Number(v); render(); },
+  goLongTrend: () => { goTab('trends'); requestAnimationFrame(() => { const c = [...document.querySelectorAll('.card')].find(x => x.textContent.startsWith('Long meditation')); if (c) c.scrollIntoView({ block: 'center' }); }); },
   barTap: v => { const [id, i] = v.split(':'); S.barSel = S.barSel && S.barSel.id === id && S.barSel.i === +i ? null : { id, i: +i }; render(); },
   gSelUp: v => { S.gSel = Number(v); render(); const c = $('#reflCard'); if (c) c.scrollIntoView({ behavior: 'smooth', block: 'start' }); },
   gitaR: v => {
