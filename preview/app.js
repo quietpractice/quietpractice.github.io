@@ -254,6 +254,9 @@ function update(k, part, patch, rerender = true) {
   store(PKEY, S.data);
   if (rerender) render();
 }
+// sleep saves as you go: any change to a night's entry also marks it saved (it counts from the first change;
+// just opening the page saves nothing)
+function sleepSet(patch, rerender = true) { update(curKey(), 'sleep', { ...patch, savedAt: Date.now() }, rerender); }
 function setDaily(k, field, value, rerender = true) {
   S.data = { ...S.data, [k]: { ...(S.data[k] || {}), ...day(k), [field]: value } };
   store(PKEY, S.data);
@@ -596,7 +599,7 @@ function viewToday() {
   if (full) S.bloomPlayed = k;
   const check = (it, v, extra = '') => `<button data-a="toggle" data-v="${it.k}" aria-label="${esc(it.name)} done" aria-pressed="${!!v}" style="width:30px;height:30px;border-radius:15px;flex:none;display:flex;align-items:center;justify-content:center;border:${v ? 'none' : '1.5px solid #5A6B98'};background:${v ? C.gold : 'transparent'};color:#1A1608;font-size:15px;font-weight:700;padding:0;${extra}">${v ? '✓' : ''}</button>`;
   const seenGroup = {};
-  const rows = list.map(it => {
+  const rowOf = it => {
     const v = valOf(it), done = isDone(it, v);
     if (it.group) {
       if (seenGroup[it.group]) return '';
@@ -657,7 +660,9 @@ function viewToday() {
       </div>`;
     }
     return `<div class="row">${line}</div>`;
-  }).join('');
+  };
+  // techniques belong to the session; readings count once for the whole day, so they get their own section (as in Settings)
+  const rows = list.filter(it => !it.reading).map(rowOf).join(''), readRows = list.filter(it => it.reading).map(rowOf).join('');
   return `<div class="wrap">
     <header style="position:relative;display:flex;flex-direction:column;align-items:center;gap:8px;padding-top:2px;text-align:center">
       ${ART.stars}
@@ -673,6 +678,8 @@ function viewToday() {
     <button class="ghost" data-a="goTechniques" style="align-self:flex-start;margin:-8px 0 -4px 4px;padding:6px 0;font-size:13px;font-weight:500;color:var(--gold);text-align:left" aria-label="Add Higher Kriya Techniques or change your practices"><span aria-hidden="true" style="font-weight:600">* </span>Add Higher Kriya Techniques or change your practices ›</button>
     <button class="primary" data-a="saveSession">${cur.savedAt ? 'Update' : 'Save'} ${sessionName.toLowerCase()} entry${S.off === 0 ? '' : ` for ${esc(fmtDay(dayAt(S.off)))}`}</button>
     ${S.session === 'pm' ? virtueNudgeHTML() : ''}
+    ${readRows ? `<div class="kicker" style="font-size:12px;margin:4px 0 -8px 4px;align-self:flex-start">Reading &amp; study</div><div class="card" style="overflow:hidden">${readRows}</div>
+    <p style="margin:-10px 4px 0;font-size:12px;line-height:1.5;color:var(--subtle)">Counted once for the day, morning or evening. Saved as you tap.</p>` : ''}
     ${reflectHTML(k)}
     ${weekHTML(k)}
     <div style="display:flex;flex-direction:column;align-items:center;gap:10px;margin-top:4px">
@@ -725,7 +732,7 @@ function viewSleep() {
       <div style="display:flex;flex-direction:column;gap:10px;padding:14px 16px;border-top:1px solid var(--line)"><span style="font-size:15px;font-weight:500">How rested on waking</span><div class="chips" style="grid-template-columns:repeat(4,minmax(0,1fr))">${chips('rest', [['low', 'Low'], ['ok', 'OK'], ['good', 'Good'], ['great', 'Great']])}</div></div>
       <label style="padding:14px 16px;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:8px"><span style="font-size:15px;font-weight:500">Notes</span><textarea data-i="sleepNotes" rows="3" placeholder="Dreams, disturbances, what woke you…">${esc(sl.notes)}</textarea></label>
     </div>
-    <button class="primary moonbtn" data-a="saveSleep">${sl.savedAt ? 'Update' : 'Save'} sleep entry</button>
+    <div id="sleepSaved" style="text-align:center;font-size:13px;color:${sl.savedAt ? 'var(--moon)' : 'var(--subtle)'};margin-top:-4px">${sl.savedAt ? `Saved · ${new Date(sl.savedAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })} ✓` : 'Saves as you go'}</div>
   </div>`;
 }
 
@@ -1212,11 +1219,11 @@ const A = {
     const k = curKey(); S.celebrated = S.celebrated || {};
     update(k, S.session, { savedAt: Date.now() });
     if (isFullDay(day(k)) && !S.celebrated[k]) { S.celebrated[k] = true; celebrate(); toast('A complete day of practice'); return; } toast(`${S.session === 'am' ? 'Morning' : 'Evening'} practice saved`); },
-  wakeInc: () => { const s = day(curKey()).sleep; update(curKey(), 'sleep', { wakeups: Math.min(12, s.wakeups + 1) }); },
-  wakeDec: () => { const s = day(curKey()).sleep; update(curKey(), 'sleep', { wakeups: Math.max(0, s.wakeups - 1) }); },
-  awakeInc: () => { const s = day(curKey()).sleep; update(curKey(), 'sleep', { awake: s.awake + 5 }); },
-  awakeDec: () => { const s = day(curKey()).sleep; update(curKey(), 'sleep', { awake: Math.max(0, s.awake - 5) }); },
-  sleepPick: v => { const [f, val] = v.split(':'); update(curKey(), 'sleep', { [f]: val }); },
+  wakeInc: () => { const s = day(curKey()).sleep; sleepSet({ wakeups: Math.min(12, s.wakeups + 1) }); },
+  wakeDec: () => { const s = day(curKey()).sleep; sleepSet({ wakeups: Math.max(0, s.wakeups - 1) }); },
+  awakeInc: () => { const s = day(curKey()).sleep; sleepSet({ awake: s.awake + 5 }); },
+  awakeDec: () => { const s = day(curKey()).sleep; sleepSet({ awake: Math.max(0, s.awake - 5) }); },
+  sleepPick: v => { const [f, val] = v.split(':'); sleepSet({ [f]: val }); },
   saveSleep: () => { update(curKey(), 'sleep', { savedAt: Date.now() }); toast('Sleep saved'); },
   goalInc: () => setSettings({ goal: Math.min(600, S.settings.goal + 15) }),
   goalDec: () => setSettings({ goal: Math.max(240, S.settings.goal - 15) }),
@@ -1300,14 +1307,14 @@ document.addEventListener('click', e => {
 });
 document.addEventListener('change', e => {
   const c = e.target.dataset && e.target.dataset.c; if (!c) return;
-  if (c === 'wake' || c === 'bedT') { if (e.target.value) update(curKey(), 'sleep', { [c]: e.target.value }); }
-  else if (c === 'lastBed') { if (e.target.value) update(prevKey(curKey()), 'sleep', { bedT: e.target.value }); }
+  if (c === 'wake' || c === 'bedT') { if (e.target.value) sleepSet({ [c]: e.target.value }); }
+  else if (c === 'lastBed') { if (e.target.value) { update(prevKey(curKey()), 'sleep', { bedT: e.target.value }, false); sleepSet({}); } }
   else if (c === 'gitaR') A.gitaR(e.target.value);
 });
 document.addEventListener('change', e => { if (e.target.dataset && e.target.dataset.i === 'affirmText') commitAffirmation(); });
 document.addEventListener('input', e => {
   const i = e.target.dataset && e.target.dataset.i; if (!i) return;
-  if (i === 'sleepNotes') update(curKey(), 'sleep', { notes: e.target.value }, false);
+  if (i === 'sleepNotes') sleepSet({ notes: e.target.value }, false);
   else if (i === 'gitaNote') gitaSet({ note: e.target.value });
   else if (i === 'otherTitle') { S.settings = { ...S.settings, otherTitle: e.target.value }; store(SKEY, S.settings); }
   else if (i === 'affirmText') { S.settings = { ...S.settings, affirmation: e.target.value }; store(SKEY, S.settings); }
