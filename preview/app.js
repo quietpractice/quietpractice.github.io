@@ -423,6 +423,18 @@ function updateSetBar() {
   bar.querySelectorAll('[data-a="jumpSec"]').forEach(b => { const on = b.dataset.v === cur; b.style.color = on ? 'var(--gold)' : 'var(--muted)'; b.style.borderBottomColor = on ? 'var(--gold)' : 'transparent';
     if (on) { b.setAttribute('aria-current', 'true'); const row = $('#setChips'), l = b.offsetLeft, r = l + b.offsetWidth; if (l < row.scrollLeft + 10 || r > row.scrollLeft + row.clientWidth - 24) row.scrollLeft = l - 40; } else b.removeAttribute('aria-current'); });
 }
+// Virtues: a slim bar pinned to the top once the virtue's name scrolls away: the virtue and the day you are
+// reflecting on, gold-tinted when it is not today. Tap it to go to the top.
+function virtueBarHTML(q, sel) {
+  const away = sel !== 0, when = sel === 0 ? 'Today' : sel === -1 ? 'Yesterday' : `${-sel} days ago`;
+  return `<button id="vBar" class="ghost" data-a="toTop" tabindex="-1" aria-hidden="true" aria-label="${esc(q.en)}, ${esc(fmtLong(dayAt(sel)))}, ${when}. Back to top" style="position:fixed;top:0;left:0;right:0;z-index:20;padding:calc(env(safe-area-inset-top) + 8px) 16px 9px;display:flex;justify-content:center;align-items:center;gap:8px;font-size:13px;font-weight:600;letter-spacing:.02em;background:${away ? 'rgba(74,62,30,.96)' : 'rgba(14,26,54,.94)'};color:${away ? '#F4D98A' : C.muted};border-bottom:1px solid ${away ? 'rgba(226,190,98,.55)' : 'var(--line)'};box-shadow:0 4px 14px rgba(0,0,0,.3);transform:translateY(-110%);transition:transform .2s ease;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)">
+    <span style="color:${away ? '#F4D98A' : 'var(--gold)'}">${esc(q.en)}</span><span aria-hidden="true" style="opacity:.6">·</span><span>${esc(fmtDay(dayAt(sel)))}</span><span aria-hidden="true" style="opacity:.6">·</span><span style="font-weight:${away ? 700 : 500}">${when}</span></button>`;
+}
+function updateVBar() {
+  const bar = $('#vBar'), nm = $('#vName'); if (!bar || !nm) return;
+  const show = nm.getBoundingClientRect().bottom < $('#scroll').getBoundingClientRect().top + 4;
+  bar.style.transform = show ? 'translateY(0)' : 'translateY(-110%)'; bar.setAttribute('aria-hidden', show ? 'false' : 'true'); bar.tabIndex = show ? 0 : -1;
+}
 // evening only: one quiet line pointing to the Virtues page, for days in the current two weeks
 function virtueNudgeHTML() {
   const m = gitaModel(); if (S.off < m.startOff) return '';
@@ -941,13 +953,14 @@ function viewGita() {
   const strip = Array.from({ length: CYCLE }, (_, i) => {
     const off = startOff + i, date = dayAt(off), r = rOf(keyOf(date)), future = off > 0;
     if (r !== null) tally[r]++;
-    return `<button data-a="gSel" data-v="${off}" ${future ? 'disabled' : ''} aria-pressed="${off === sel}" aria-label="${esc(fmtLong(date))}: ${r === null ? (future ? 'upcoming' : 'not recorded') : OUT[r].title}" style="aspect-ratio:1;width:100%;border-radius:50%;border:${r === null ? '1px solid #3A4E85' : 'none'};background:${r === null ? 'transparent' : OUT[r].bg};color:${r === null ? C.muted : OUT[r].fg};box-shadow:${off === sel ? '0 0 0 2px #0E1A36, 0 0 0 3.5px #F4E3A1' : 'none'};opacity:${future ? .35 : 1};padding:0;font-size:11px;font-weight:600;font-variant-numeric:tabular-nums">${date.getDate()}</button>`;
+    return `<button data-a="gSelUp" data-v="${off}" ${future ? 'disabled' : ''} aria-pressed="${off === sel}" aria-label="${esc(fmtLong(date))}: ${r === null ? (future ? 'upcoming' : 'not recorded') : OUT[r].title}" style="aspect-ratio:1;width:100%;border-radius:50%;border:${r === null ? '1px solid #3A4E85' : 'none'};background:${r === null ? 'transparent' : OUT[r].bg};color:${r === null ? C.muted : OUT[r].fg};box-shadow:${off === sel ? '0 0 0 2px #0E1A36, 0 0 0 3.5px #F4E3A1' : 'none'};opacity:${future ? .35 : 1};padding:0;font-size:11px;font-weight:600;font-variant-numeric:tabular-nums">${date.getDate()}</button>`;
   }).join('');
   const r = rOf(m.selKey), e = S.gita.entries[m.selKey], note = e && e.q === idx ? (e.note || '') : '';
   const out = r === null ? null : OUT[r];
   const selLabel = sel === 0 ? 'Today' : sel === -1 ? 'Yesterday' : fmtLong(dayAt(sel));
   const opts = OUT.map((o, i) => `<button data-a="gitaR" data-v="${i}" aria-pressed="${r === i}" style="border:${r === i ? '1px solid transparent' : '1px solid var(--border)'};border-radius:10px;padding:9px 2px;font-size:12px;font-weight:600;line-height:1.2;background:${r === i ? o.bg : '#1C2D58'};color:${r === i ? o.fg : C.ink}">${o.label}</button>`).join('');
   return `<div class="wrap">
+    ${virtueBarHTML(q, sel)}
     <header style="display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center">
       <div class="caps" style="font-size:11px;letter-spacing:.24em;color:var(--gold);text-transform:uppercase">Bhagavad Gita</div>
       <h1 class="title">The Inner Kurukshetra</h1>${ornament}
@@ -966,7 +979,7 @@ function viewGita() {
       <div style="display:flex;flex-direction:column;align-items:center;gap:4px;text-align:center">
         ${ART.diya}
         <div class="caps" style="font-size:13px;letter-spacing:.16em;color:var(--gold)">${esc(q.sa)}</div>
-        <h2 class="serif" style="margin:0;font-size:38px;line-height:1.05">${esc(q.en)}</h2>
+        <h2 id="vName" class="serif" style="margin:0;font-size:38px;line-height:1.05">${esc(q.en)}</h2>
       </div>
       <p style="margin:0;font-size:15px;line-height:1.55;color:#E3E8F3;text-align:center">${esc(q.desc)}</p>
       <div style="background:rgba(226,190,98,.08);border-left:2px solid var(--gold);border-radius:10px;padding:12px 14px;display:flex;flex-direction:column;gap:4px">
@@ -974,13 +987,8 @@ function viewGita() {
         <div style="font-size:14px;line-height:1.5;color:var(--pale)">${esc(q.rem)}</div>
       </div>
     </section>
-    <section style="display:flex;flex-direction:column;gap:10px">
-      <div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px"><span style="font-size:13px;color:var(--muted)">Your two weeks with ${esc(q.en)}</span><span class="tnum" style="font-size:11px;color:var(--subtle)">${fmtShort(dayAt(startOff))} – ${fmtShort(dayAt(startOff + CYCLE - 1))}</span></div>
-      <div style="display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px">${strip}</div>
-      <div style="display:flex;flex-wrap:wrap;gap:6px 14px;font-size:11px;color:var(--muted)">${OUT.map(o => `<span style="display:flex;align-items:center;gap:5px"><span aria-hidden="true" style="width:9px;height:9px;border-radius:5px;background:${o.bg}"></span>${o.label}</span>`).join('')}</div>
-    </section>
-    <section class="card" style="padding:18px;display:flex;flex-direction:column;gap:14px">
-      <div><div style="font-size:12px;color:var(--muted)">${esc(selLabel)} · Reflection</div><div class="serif" style="font-size:22px;line-height:1.2">Did the moment come to practice ${esc(q.en.toLowerCase())}?</div></div>
+    <section id="reflCard" class="card" style="padding:18px;display:flex;flex-direction:column;gap:14px;scroll-margin-top:calc(env(safe-area-inset-top) + 50px)">
+      <div><div style="display:flex;align-items:center;gap:2px;margin:-6px 0 2px -8px;font-size:12px;color:var(--muted)"><button class="ghost" data-a="gSel" data-v="${sel - 1}" aria-label="Previous day" ${sel <= startOff ? 'disabled' : ''} style="width:30px;height:30px;font-size:17px;color:var(--muted);opacity:${sel <= startOff ? .3 : 1}">‹</button><span>${esc(selLabel)} · Reflection</span><button class="ghost" data-a="gSel" data-v="${sel + 1}" aria-label="Next day" ${sel >= 0 ? 'disabled' : ''} style="width:30px;height:30px;font-size:17px;color:var(--muted);opacity:${sel >= 0 ? .3 : 1}">›</button></div><div class="serif" style="font-size:22px;line-height:1.2">Did the moment come to practice ${esc(q.en.toLowerCase())}?</div></div>
       <div style="display:flex;flex-direction:column;align-items:center;gap:2px;text-align:center;padding:4px 0">
         <div id="outTitle" class="serif" style="font-size:30px;line-height:1.1;color:${out ? out.tc : C.muted}">${out ? out.title : 'Not yet recorded'}</div>
         <div id="outSub" style="font-size:13px;color:var(--muted)">${out ? out.sub : 'Slide, or tap a choice below.'}</div>
@@ -991,6 +999,11 @@ function viewGita() {
       </div>
       <label style="display:flex;flex-direction:column;gap:6px"><span style="font-size:13px;color:var(--muted)">What happened? <span style="color:#8C98B8">(optional)</span></span>
         <textarea data-i="gitaNote" rows="3" placeholder="The situation, the pull of the old habit, what you chose…">${esc(note)}</textarea></label>
+    </section>
+    <section style="display:flex;flex-direction:column;gap:10px">
+      <div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px"><span style="font-size:13px;color:var(--muted)">Your two weeks with ${esc(q.en)}</span><span class="tnum" style="font-size:11px;color:var(--subtle)">${fmtShort(dayAt(startOff))} – ${fmtShort(dayAt(startOff + CYCLE - 1))}</span></div>
+      <div style="display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px">${strip}</div>
+      <div style="display:flex;flex-wrap:wrap;gap:6px 14px;font-size:11px;color:var(--muted)">${OUT.map(o => `<span style="display:flex;align-items:center;gap:5px"><span aria-hidden="true" style="width:9px;height:9px;border-radius:5px;background:${o.bg}"></span>${o.label}</span>`).join('')}</div>
     </section>
     <div style="display:flex;flex-direction:column;align-items:center;gap:8px;margin-top:2px">
       <div class="tnum" style="display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:4px 10px;font-size:12px;color:var(--subtle)">${[3, 2, 1, 0].map(i => `<span>${OUT[i].label} <span style="color:${OUT[i].tc}">${tally[i]}</span></span>`).join('')}</div>
@@ -1132,7 +1145,7 @@ function render() {
   const TABS = TABS_ALL.filter(([id]) => id !== 'sleep' || sleepOn());
   sc.innerHTML = VIEWS[S.tab]();
   sc.scrollTop = top;
-  updateDayBar(); updateSetBar();
+  updateDayBar(); updateSetBar(); updateVBar();
   $('#tabs').innerHTML = TABS.map(([id, l]) => `<button class="${id}" data-a="tab" data-v="${id}" ${(S.tab === 'journal' ? 'gita' : S.tab) === id ? 'aria-current="page"' : ''}><span aria-hidden="true"></span><span>${l}</span></button>`).join('');
   const ov = $('#overlay');
   if (S.picker || S.pickup || S.sheet) { ov.innerHTML = S.sheet ? backupSheetHTML() : S.pickup ? pickupHTML() : pickerHTML(); ov.hidden = false; } else { ov.hidden = true; ov.innerHTML = ''; }
@@ -1152,7 +1165,7 @@ const A = {
   tab: v => goTab(v),
   toTop: () => $('#scroll').scrollTo({ top: 0, behavior: 'smooth' }),
   jumpSec: v => { const h = document.getElementById(v); if (h) h.scrollIntoView({ behavior: 'smooth', block: 'start' }); },
-  openVirtue: v => { S.gSel = Number(v); goTab('gita'); requestAnimationFrame(() => { const b = document.querySelector('[data-a="gitaR"]'); if (b) b.closest('section').scrollIntoView({ block: 'center' }); }); },
+  openVirtue: v => { S.gSel = Number(v); goTab('gita'); requestAnimationFrame(() => { const c = $('#reflCard'); if (c) c.scrollIntoView({ block: 'start' }); }); },
   session: v => { S.session = v; render(); },
   prevDay: () => { S.off = Math.max(-59, S.off - 1); render(); },
   nextDay: () => { S.off = Math.min(0, S.off + 1); render(); },
@@ -1190,6 +1203,7 @@ const A = {
   toggleItem: k => { const h = S.settings.hidden || [], ks = [k], off = h.includes(ks[0]);
     setSettings({ hidden: off ? h.filter(x => !ks.includes(x)) : [...h.filter(x => !ks.includes(x)), ...ks] }); },
   gSel: v => { S.gSel = Number(v); render(); },
+  gSelUp: v => { S.gSel = Number(v); render(); const c = $('#reflCard'); if (c) c.scrollIntoView({ behavior: 'smooth', block: 'start' }); },
   gitaR: v => {
     const { rOf, selKey } = gitaModel(), was = rOf(selKey);
     gitaSet({ r: Number(v) }); render();
@@ -1245,7 +1259,7 @@ const A = {
   },
 };
 
-$('#scroll').addEventListener('scroll', () => { updateDayBar(); updateSetBar(); }, { passive: true });
+$('#scroll').addEventListener('scroll', () => { updateDayBar(); updateSetBar(); updateVBar(); }, { passive: true });
 document.addEventListener('click', e => {
   if (e.target.id === 'overlay') { A.closeSheet(); return; }
   const el = e.target.closest('[data-a]');
