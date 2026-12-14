@@ -101,7 +101,7 @@ const QUALITIES = [
   { sa: 'Na-atimanita', en: 'Freedom from Pride', desc: 'Absence of conceit; knowing every ability as God’s gift working through you.', rem: 'When praised, inwardly say “Thank You, Lord,” and pass the credit upward.' },
 ];
 const OUT = [
-  { label: 'No chance', title: 'No chance to practice', sub: 'The moment didn’t come today.', bg: '#2E4275', fg: '#FBF5E3', tc: '#C9D1E4' },
+  { label: 'No moment', title: 'No moment to practice', sub: 'The moment didn’t come today.', bg: '#2E4275', fg: '#FBF5E3', tc: '#C9D1E4' },
   { label: 'Reacted', title: 'Reacted', sub: 'The old tendency won this skirmish. Tomorrow the field is new.', bg: '#8391BD', fg: '#0E1A36', tc: '#B9C3E2' },
   { label: 'Stayed even', title: 'Stayed even', sub: 'You held your ground.', bg: '#CDA853', fg: '#1A1608', tc: '#E2BE62' },
   { label: 'Triumphed', title: 'Triumphed', sub: 'You overcame the tendency.', bg: '#F7DC8A', fg: '#1A1608', tc: '#F7DC8A' },
@@ -679,7 +679,7 @@ function viewToday() {
     <button class="primary" data-a="saveSession">${cur.savedAt ? 'Update' : 'Save'} ${sessionName.toLowerCase()} entry${S.off === 0 ? '' : ` for ${esc(fmtDay(dayAt(S.off)))}`}</button>
     ${S.session === 'pm' ? virtueNudgeHTML() : ''}
     ${readRows ? `<div class="kicker" style="font-size:12px;margin:4px 0 -8px 4px;align-self:flex-start">Reading &amp; study</div><div class="card" style="overflow:hidden">${readRows}</div>
-    <p style="margin:-10px 4px 0;font-size:12px;line-height:1.5;color:var(--subtle)">Counted once for the day, morning or evening. Saved as you tap.</p>` : ''}
+    <p style="margin:-10px 4px 0;font-size:12px;line-height:1.5;color:var(--subtle)">Counted once daily. Saved as you tap.</p>` : ''}
     ${reflectHTML(k)}
     ${weekHTML(k)}
     <div style="display:flex;flex-direction:column;align-items:center;gap:10px;margin-top:4px">
@@ -821,7 +821,7 @@ function readingTrendHTML(last) {
 }
 // the virtues over time: the current one and the few before it. For each, the days practiced, one bar split by how
 // the evening reflections went (growth shows as the bright gold widening from the right), and the percentages
-const VORDER = [0, 1, 2, 3];   // the same order as the Virtues page: No chance on the left, Triumphed on the right
+const VORDER = [0, 1, 2, 3];   // the same order as the Virtues page: No moment on the left, Triumphed on the right
 function virtueTrendHTML() {
   const E = S.gita.entries || {}, m = gitaModel(), add = (k, n) => keyOf(new Date(parseKey(k).getTime() + n * 864e5)), today = keyOf(dayAt(0));
   const stretches = [{ q: m.idx, start: keyOf(dayAt(m.startOff)), now: true }];
