@@ -529,8 +529,10 @@ function weekHTML(k) {
   const When = kk => { const w = wd(kk); return w[0].toUpperCase() + w.slice(1); };
   const rows = [];
   if (st.longOn) {
-    const v = d.long, other = keys.filter(kk => kk !== k && day(kk).long > 0);
-    const sub = v ? `${When(k)}: ${v} hours ✓` : other.length ? `Done ${wd(other[0])} · ${day(other[0]).long} hours ✓` : 'Not yet this week';
+    // one long meditation per day, as many days as you like: the line lists every one this week
+    const v = d.long, done = keys.filter(kk => day(kk).long > 0), other = done.filter(kk => kk !== k);
+    const short = kk => kk === today ? 'today' : parseKey(kk).toLocaleDateString([], { weekday: 'short' });
+    const sub = done.length ? `This week: ${done.length} · ${done.map(kk => `${short(kk)} ${day(kk).long} h`).join(' · ')} ✓` : 'Not yet this week';
     const btns = LONG_HOURS.map(n => `<button class="preset" data-a="setLong" data-v="${n}" aria-pressed="${v === n}" aria-label="Long meditation ${n} hours" style="width:40px;padding:7px 0;font-size:13px">${n}</button>`).join('')
       + `<button class="preset" data-a="longMore" aria-label="One hour more" style="width:40px;padding:7px 0;font-size:13px;opacity:${v ? 1 : .35}" ${v ? '' : 'disabled'}>+1</button>`;
     rows.push(`<div class="row" style="flex-direction:column;align-items:stretch;gap:8px;padding:12px 16px 14px" role="group" aria-label="Long meditation, hours">
@@ -782,8 +784,10 @@ function overTimeHTML(block, grid14, barRow, last) {
   let wn = 0;
   const grid12 = (inner, txt) => { const id = 'w' + wn++; return `<div style="position:relative"><div style="display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:5px;align-items:end;height:64px">${inner}</div>${txt ? tapCols(id, 12, 5) : ''}</div>${txt ? barInfo(id, i => ({ when: 'Week of ' + fmtShort(parseKey(weeks[i][0])), txt: txt(i) })) : ''}`; };
   if (st.longOn || has('long')) {
-    const h = weeks.map(w => w.reduce((m, kk) => Math.max(m, day(kk).long), 0)), n = h.filter(Boolean).length;
-    out.push(block('Long meditation', `${n} of 12 weeks`, grid12(h.map(v => `<div title="${v} h" style="height:${v ? Math.max(8, v / 10 * 100) : 3}%;border-radius:3px;background:${v ? C.gold : C.off}"></div>`).join(''), i => h[i] ? `${h[i]} h of long meditation` : 'no long meditation') + wkLabel));
+    // every long meditation counts: bars show each week's total hours; the heading the number of sessions
+    const h = weeks.map(w => w.reduce((m, kk) => m + day(kk).long, 0)), c = weeks.map(w => w.filter(kk => day(kk).long > 0).length);
+    const n = h.filter(Boolean).length, N = c.reduce((a, b) => a + b, 0), top = Math.max(10, ...h);
+    out.push(block('Long meditation', N > n ? `${N} in 12 weeks` : `${n} of 12 weeks`, grid12(h.map(v => `<div title="${v} h" style="height:${v ? Math.max(8, v / top * 100) : 3}%;border-radius:3px;background:${v ? C.gold : C.off}"></div>`).join(''), i => c[i] ? `${c[i]} long meditation${c[i] > 1 ? 's' : ''} · ${h[i]} h` : 'no long meditation') + wkLabel));
   }
   const dots = (arr, on) => `<div style="display:grid;grid-template-columns:repeat(${arr.length},minmax(0,1fr));gap:5px">${arr.map(v => `<div style="aspect-ratio:1;border-radius:50%;background:${on(v) ? C.gold : v ? '#8F7740' : C.off}"></div>`).join('')}</div>`;
   if (st.fastOn || has('fast')) { const f = weeks.map(w => w.some(kk => day(kk).fast)); out.push(block('Fasting · one day a week', `${f.filter(Boolean).length} of 12 weeks`, dots(f, v => v) + wkLabel)); }
@@ -906,7 +910,7 @@ function viewSettings() {
     <p style="margin:-8px 4px 0;font-size:12px;line-height:1.5;color:var(--subtle)">Each has its own pick-up point on the Practice page. “Every day” readings are part of a complete day; “3 times a week” and “Once a week” ones show the days read this week.</p>
     <div id="sec-weekly" class="kicker" style="font-size:12px;margin:4px 0 -8px 4px;scroll-margin-top:calc(env(safe-area-inset-top) + 50px)">Each week &amp; month</div>
     <div class="card" style="overflow:hidden">
-      ${[['long', 'Long meditation', 'Once a week · 3 to 8 hours'], ['fast', 'Fasting', 'One day a week'], ['fast3', 'Fasting', '3 days, once a month']].map(([w, nm, sub]) => row(nm, sub, sw('toggleWeekly', w, nm, !!st[w + 'On']))).join('')}
+      ${[['long', 'Long meditation', 'Weekly or daily · 3 to 8 hours'], ['fast', 'Fasting', 'One day a week'], ['fast3', 'Fasting', '3 days, once a month']].map(([w, nm, sub]) => row(nm, sub, sw('toggleWeekly', w, nm, !!st[w + 'On']))).join('')}
     </div>
     <p style="margin:-8px 4px 0;font-size:12px;line-height:1.5;color:var(--subtle)">All start switched off. Those switched on appear under “This week” on the Practice page; they don’t affect a complete day.</p>
     <div id="sec-sleep" class="kicker" style="font-size:12px;margin:4px 0 -8px 4px;scroll-margin-top:calc(env(safe-area-inset-top) + 50px)">Sleep</div>
