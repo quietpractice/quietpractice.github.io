@@ -14,6 +14,7 @@ const fmtHM = m => `${Math.floor(m / 60)}h ${pad(m % 60)}m`;
 const fmtClock = t => { let [h, m] = t.split(':').map(Number); const ap = h >= 12 ? 'pm' : 'am'; h = h % 12 || 12; return `${h}:${pad(m)} ${ap}`; };
 const fmtLong = d => d.toLocaleDateString([], { weekday: 'long', month: 'short', day: 'numeric' });
 const fmtShort = d => d.toLocaleDateString([], { month: 'short', day: 'numeric' });
+const fmtDay = d => d.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' });
 const load = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch (e) { return d; } };
 const store = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { toast('Could not save — storage full?'); } };
 
@@ -383,6 +384,52 @@ const dayNav = () => `<button class="ghost" data-a="prevDay" aria-label="Previou
   <span>${esc(fmtLong(dayAt(S.off)))} · ${S.off === 0 ? 'Today' : S.off === -1 ? 'Yesterday' : `${-S.off} days ago`}</span>
   <button class="ghost" data-a="nextDay" aria-label="Next day" style="width:32px;height:32px;color:var(--muted);font-size:17px;opacity:${S.off >= 0 ? .3 : 1}" ${S.off >= 0 ? 'disabled' : ''}>›</button>`;
 
+// a slim bar pinned to the top of the Practice page once the Morning / Evening switch scrolls away:
+// which day and which session you are filling in. Gold-tinted when it is not today. Tap to go back to the top.
+function dayBarHTML(sessionName) {
+  const away = S.off !== 0, when = S.off === 0 ? 'Today' : S.off === -1 ? 'Yesterday' : `${-S.off} days ago`;
+  const tint = away ? '#F4D98A' : C.muted;
+  return `<div id="dayBar" aria-hidden="true" style="position:fixed;top:0;left:0;right:0;z-index:20;padding:env(safe-area-inset-top) 0 0;background:${away ? 'rgba(74,62,30,.96)' : 'rgba(14,26,54,.94)'};border-bottom:1px solid ${away ? 'rgba(226,190,98,.55)' : 'var(--line)'};box-shadow:0 4px 14px rgba(0,0,0,.3);transform:translateY(-110%);transition:transform .2s ease;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)">
+    <div style="max-width:520px;margin:0 auto;display:flex;align-items:center;padding:0 6px 0 46px">
+      <button class="ghost" data-a="toTop" tabindex="-1" aria-label="${sessionName}, ${esc(fmtLong(dayAt(S.off)))}, ${when}. Back to top" style="flex:1;padding:8px 0 9px;display:flex;justify-content:center;align-items:center;gap:8px;font-size:13px;font-weight:600;letter-spacing:.02em;color:${tint}">
+        <span>${sessionName}</span><span aria-hidden="true" style="opacity:.6">·</span><span>${esc(fmtDay(dayAt(S.off)))}</span><span aria-hidden="true" style="opacity:.6">·</span><span style="font-weight:${away ? 700 : 500}">${when}</span></button>
+      <button class="ghost" data-a="goTechniques" tabindex="-1" aria-label="Settings: your practices" style="width:40px;height:36px;display:flex;align-items:center;justify-content:center;color:${tint}">${ART.gear}</button>
+    </div></div>`;
+}
+function updateDayBar() {
+  const bar = $('#dayBar'), card = $('#sessionCard'); if (!bar || !card) return;
+  const show = card.getBoundingClientRect().bottom < $('#scroll').getBoundingClientRect().top + 4;
+  bar.style.transform = show ? 'translateY(0)' : 'translateY(-110%)'; bar.setAttribute('aria-hidden', show ? 'false' : 'true'); bar.querySelectorAll('button').forEach(b => { b.tabIndex = show ? 0 : -1; });
+}
+// Settings: a slim bar pinned to the top once the title scrolls away. "‹ Practice" on the left, then the sections
+// by short name; the one you are in is underlined in gold. Tap a name to jump there, the bar itself to go to the top.
+const SET_SECS = [['techniques', 'Practices'], ['sec-reflection', 'Reflection'], ['sec-reading', 'Reading'], ['sec-weekly', 'Weekly'], ['sec-sleep', 'Sleep'], ['sec-data', 'Data'], ['sec-about', 'About']];
+function setBarHTML() {
+  return `<div id="setBar" data-a="toTop" aria-hidden="true" style="position:fixed;top:0;left:0;right:0;z-index:20;padding:env(safe-area-inset-top) 0 0;background:rgba(14,26,54,.95);border-bottom:1px solid var(--line);box-shadow:0 4px 14px rgba(0,0,0,.3);transform:translateY(-110%);transition:transform .2s ease;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)">
+    <div style="max-width:520px;margin:0 auto;display:flex;align-items:center">
+      <button class="ghost" data-a="tab" data-v="today" tabindex="-1" style="flex:none;padding:10px 10px 10px 14px;font-size:13px;font-weight:600;color:var(--gold)"><span aria-hidden="true">‹ </span>Practice</button>
+      <div id="setChips" style="flex:1;display:flex;gap:2px;overflow-x:auto;scrollbar-width:none;-webkit-mask-image:linear-gradient(90deg,transparent 0,#000 10px,#000 calc(100% - 22px),transparent 100%);mask-image:linear-gradient(90deg,transparent 0,#000 10px,#000 calc(100% - 22px),transparent 100%);padding:0 18px 0 6px">
+        ${SET_SECS.map(([id, l]) => `<button class="ghost" data-a="jumpSec" data-v="${id}" tabindex="-1" style="flex:none;padding:10px 8px 8px;font-size:13px;font-weight:500;color:var(--muted);border-bottom:2px solid transparent">${l}</button>`).join('')}
+      </div></div></div>`;
+}
+function updateSetBar() {
+  const bar = $('#setBar'), head = $('#setHead'); if (!bar || !head) return;
+  const top = $('#scroll').getBoundingClientRect().top, show = head.getBoundingClientRect().bottom < top + 4;
+  bar.style.transform = show ? 'translateY(0)' : 'translateY(-110%)'; bar.setAttribute('aria-hidden', show ? 'false' : 'true');
+  bar.querySelectorAll('button').forEach(b => { b.tabIndex = show ? 0 : -1; });
+  const line = bar.getBoundingClientRect().bottom + 48; let cur = SET_SECS[0][0];
+  SET_SECS.forEach(([id]) => { const h = document.getElementById(id); if (h && h.getBoundingClientRect().top <= line) cur = id; });
+  const sc = $('#scroll'); if (sc.scrollTop + sc.clientHeight >= sc.scrollHeight - 4) cur = SET_SECS[SET_SECS.length - 1][0];
+  bar.querySelectorAll('[data-a="jumpSec"]').forEach(b => { const on = b.dataset.v === cur; b.style.color = on ? 'var(--gold)' : 'var(--muted)'; b.style.borderBottomColor = on ? 'var(--gold)' : 'transparent';
+    if (on) { b.setAttribute('aria-current', 'true'); const row = $('#setChips'), l = b.offsetLeft, r = l + b.offsetWidth; if (l < row.scrollLeft + 10 || r > row.scrollLeft + row.clientWidth - 24) row.scrollLeft = l - 40; } else b.removeAttribute('aria-current'); });
+}
+// evening only: one quiet line pointing to the Virtues page, for days in the current two weeks
+function virtueNudgeHTML() {
+  const m = gitaModel(); if (S.off < m.startOff) return '';
+  const r = m.rOf(keyOf(dayAt(S.off)));
+  return `<button class="ghost" data-a="openVirtue" data-v="${S.off}" style="align-self:center;margin:-8px 0 -4px;padding:6px 8px;font-size:13px;color:var(--muted)">Virtue: <span style="color:var(--gold);font-weight:600">${esc(m.q.en)}</span> · ${r === null ? 'reflect' : esc(OUT[r].label)} <span aria-hidden="true" style="color:var(--gold)">›</span></button>`;
+}
+
 // ---------- views ----------
 // a complete day: both sessions saved, with every technique that's switched on done in each
 function dayCheck(d) {
@@ -584,10 +631,12 @@ function viewToday() {
       ${ornament}
       <div style="display:flex;align-items:center;gap:2px;font-size:12px;color:var(--subtle);letter-spacing:.02em">${dayNav()}</div>
     </header>
-    <div class="card" style="display:grid;grid-template-columns:1fr 1fr;border-radius:14px;padding:4px;gap:4px">${tab('am', 'Morning', status(d.am))}${tab('pm', 'Evening', status(d.pm))}</div>
+    <div id="sessionCard" class="card" style="display:grid;grid-template-columns:1fr 1fr;border-radius:14px;padding:4px;gap:4px">${tab('am', 'Morning', status(d.am))}${tab('pm', 'Evening', status(d.pm))}</div>
+    ${dayBarHTML(sessionName)}
     <div class="card" style="overflow:hidden">${rows}</div>
-    <button class="ghost" data-a="goTechniques" style="align-self:flex-start;margin:-8px 0 -4px 4px;padding:6px 0;font-size:13px;font-weight:500;color:var(--gold);text-align:left" aria-label="Add practice of Higher Kriya Techniques"><span aria-hidden="true" style="font-weight:600">* </span>Add practice of Higher Kriya Techniques ›</button>
-    <button class="primary" data-a="saveSession">${cur.savedAt ? 'Update' : 'Save'} ${sessionName.toLowerCase()} entry</button>
+    <button class="ghost" data-a="goTechniques" style="align-self:flex-start;margin:-8px 0 -4px 4px;padding:6px 0;font-size:13px;font-weight:500;color:var(--gold);text-align:left" aria-label="Add Higher Kriya Techniques or change your practices"><span aria-hidden="true" style="font-weight:600">* </span>Add Higher Kriya Techniques or change your practices ›</button>
+    <button class="primary" data-a="saveSession">${cur.savedAt ? 'Update' : 'Save'} ${sessionName.toLowerCase()} entry${S.off === 0 ? '' : ` for ${esc(fmtDay(dayAt(S.off)))}`}</button>
+    ${S.session === 'pm' ? virtueNudgeHTML() : ''}
     ${reflectHTML(k)}
     ${weekHTML(k)}
     <div style="display:flex;flex-direction:column;align-items:center;gap:10px;margin-top:4px">
@@ -800,19 +849,20 @@ function viewSettings() {
   const sw = (a, v, nm, on) => `<button data-a="${a}" data-v="${v}" aria-label="Show ${esc(nm)}" aria-pressed="${on}" style="width:50px;height:30px;border-radius:15px;flex:none;position:relative;border:none;padding:0;background:${on ? C.gold : C.chip};transition:background .2s"><span style="position:absolute;top:3px;left:${on ? 23 : 3}px;width:24px;height:24px;border-radius:12px;background:${on ? '#1A1608' : C.muted};transition:left .2s"></span></button>`;
   const btnRow = (a, label, color) => `<button data-a="${a}" style="width:100%;background:none;border:none;text-align:left;padding:16px;font-size:15px;font-weight:500;color:${color || 'var(--ivory)'}">${label}</button>`;
   return `<div class="wrap">
-    <header style="display:flex;align-items:center;gap:8px"><button class="ghost" data-a="tab" data-v="today" aria-label="Back to practice" style="width:32px;height:40px;font-size:22px;color:var(--muted)">‹</button><h1 class="title">Settings</h1></header>
-    <div id="techniques" class="kicker" style="font-size:12px;margin:4px 0 -8px 4px;scroll-margin-top:20px">Techniques I practice</div>
+    ${setBarHTML()}
+    <header id="setHead" style="display:flex;align-items:center;gap:8px"><button class="ghost" data-a="tab" data-v="today" aria-label="Back to practice" style="width:32px;height:40px;font-size:22px;color:var(--muted)">‹</button><h1 class="title">Settings</h1></header>
+    <div id="techniques" class="kicker" style="font-size:12px;margin:4px 0 -8px 4px;scroll-margin-top:calc(env(safe-area-inset-top) + 50px)">Techniques I practice</div>
     <div class="card" style="overflow:hidden">
       ${ITEMS.filter(it => !it.reading).map(it => { const nm = it.name, on = !(st.hidden || []).includes(it.k);
         return row(esc(nm), it.optional ? 'Not needed for a complete day' : '', sw('toggleItem', it.k, nm, on)) + (it.k === 'affirm' && on ? `<div style="padding:0 16px 14px"><textarea data-i="affirmText" rows="3" maxlength="400" placeholder="Type the affirmation you are practicing…" aria-label="Your affirmation" style="width:100%;box-sizing:border-box">${esc(st.affirmation || '')}</textarea><div style="font-size:12px;color:var(--subtle);margin-top:6px">It appears on your Practice page as a reminder.</div>${affirmLogHTML(st)}</div>` : ''); }).join('')}
     </div>
     <p style="margin:-8px 4px 0;font-size:12px;line-height:1.5;color:var(--subtle)">Switched-off techniques are hidden from the Practice screen. Anything already logged for them is kept.</p>
-    <div class="kicker" style="font-size:12px;margin:4px 0 -8px 4px">Today’s reflection</div>
+    <div id="sec-reflection" class="kicker" style="font-size:12px;margin:4px 0 -8px 4px;scroll-margin-top:calc(env(safe-area-inset-top) + 50px)">Today’s reflection</div>
     <div class="card" style="overflow:hidden">
       ${row('Depth of meditation', 'Once a day · restless to very deep', sw('toggleWeekly', 'depth', 'Depth of meditation', !!st.depthOn))}
       ${row('Practicing the presence', 'Once a day · rarely to much of the day', sw('toggleWeekly', 'presence', 'Practicing the presence', !!st.presenceOn))}
     </div>
-    <div class="kicker" style="font-size:12px;margin:4px 0 -8px 4px">Reading &amp; study</div>
+    <div id="sec-reading" class="kicker" style="font-size:12px;margin:4px 0 -8px 4px;scroll-margin-top:calc(env(safe-area-inset-top) + 50px)">Reading &amp; study</div>
     <div class="card" style="overflow:hidden">
       ${ITEMS.filter(it => it.reading).map(it => { const on = !(st.hidden || []).includes(it.k), g = readGoal(it.k);
         const goal = on ? `<div role="group" aria-label="Goal for ${esc(it.name)}" style="display:flex;gap:6px;padding:0 16px 14px;margin-top:-4px">${[['daily', 'Every day'], ['few', '3 times a week'], ['weekly', 'Once a week']].map(([v, l]) => `<button class="preset" data-a="setReadGoal" data-v="${it.k}:${v}" aria-pressed="${g === v}" style="flex:1;padding:6px 4px;font-size:12px;font-weight:500;white-space:nowrap">${l}</button>`).join('')}</div>` : '';
@@ -821,17 +871,17 @@ function viewSettings() {
     </div>
     <div class="card" style="overflow:hidden;margin-top:-8px">${row('Show a line from your reading', 'One of the lines you kept, under the lotus each day', sw('toggleReadLines', 'lines', 'a line from your reading', st.readLinesOn !== false))}</div>
     <p style="margin:-8px 4px 0;font-size:12px;line-height:1.5;color:var(--subtle)">Each has its own pick-up point on the Practice page. “Every day” readings are part of a complete day; “3 times a week” and “Once a week” ones show the days read this week.</p>
-    <div class="kicker" style="font-size:12px;margin:4px 0 -8px 4px">Each week &amp; month</div>
+    <div id="sec-weekly" class="kicker" style="font-size:12px;margin:4px 0 -8px 4px;scroll-margin-top:calc(env(safe-area-inset-top) + 50px)">Each week &amp; month</div>
     <div class="card" style="overflow:hidden">
       ${[['long', 'Long meditation', 'Once a week · 3 to 8 hours'], ['fast', 'Fasting', 'One day a week'], ['fast3', 'Fasting', '3 days, once a month']].map(([w, nm, sub]) => row(nm, sub, sw('toggleWeekly', w, nm, !!st[w + 'On']))).join('')}
     </div>
     <p style="margin:-8px 4px 0;font-size:12px;line-height:1.5;color:var(--subtle)">All start switched off. Those switched on appear under “This week” on the Practice page; they don’t affect a complete day.</p>
-    <div class="kicker" style="font-size:12px;margin:4px 0 -8px 4px">Sleep</div>
+    <div id="sec-sleep" class="kicker" style="font-size:12px;margin:4px 0 -8px 4px;scroll-margin-top:calc(env(safe-area-inset-top) + 50px)">Sleep</div>
     <div class="card" style="overflow:hidden">
       ${row('Track sleep', 'Shows the Sleep page', sw('toggleSleep', 'sleep', 'Sleep', st.sleepOn !== false))}
       ${st.sleepOn !== false ? `<div style="border-top:1px solid var(--line)">${row('Sleep goal', '', stepper('goalDec', 'goalInc', `<span style="font-size:20px">${fmtHM(st.goal)}</span>`, 'sleep goal'))}</div>` : ''}
     </div>
-    <div class="kicker" style="font-size:12px;margin:4px 0 -8px 4px">Your data</div>
+    <div id="sec-data" class="kicker" style="font-size:12px;margin:4px 0 -8px 4px;scroll-margin-top:calc(env(safe-area-inset-top) + 50px)">Your data</div>
     <div class="card" style="overflow:hidden">
       ${btnRow('exportData', 'Export a backup file')}
       <div style="border-top:1px solid var(--line)">${btnRow('copyBackup', 'Copy backup <span style="color:var(--muted);font-weight:400">· paste into Notes or email</span>')}</div>
@@ -839,7 +889,7 @@ function viewSettings() {
       <div style="border-top:1px solid var(--line)">${btnRow('eraseData', 'Erase all entries', '#F0A58C')}</div>
     </div>
     <p style="margin:0 4px;font-size:12px;line-height:1.55;color:var(--subtle)">Export or copy a backup now and then, and keep it in Notes, Files or an email, so your record is safe if the app is ever removed.</p>
-    <div class="kicker" style="font-size:12px;margin:4px 0 -8px 4px">About &amp; privacy</div>
+    <div id="sec-about" class="kicker" style="font-size:12px;margin:4px 0 -8px 4px;scroll-margin-top:calc(env(safe-area-inset-top) + 50px)">About &amp; privacy</div>
     <section class="card" aria-label="About and privacy" style="padding:18px;display:flex;flex-direction:column;gap:14px;font-size:14px;line-height:1.55;color:#D5DBEA">
       <div style="display:flex;flex-direction:column;gap:6px">
         <div class="serif" style="font-size:20px;color:var(--ivory)">Your entries are private</div>
@@ -1082,6 +1132,7 @@ function render() {
   const TABS = TABS_ALL.filter(([id]) => id !== 'sleep' || sleepOn());
   sc.innerHTML = VIEWS[S.tab]();
   sc.scrollTop = top;
+  updateDayBar(); updateSetBar();
   $('#tabs').innerHTML = TABS.map(([id, l]) => `<button class="${id}" data-a="tab" data-v="${id}" ${(S.tab === 'journal' ? 'gita' : S.tab) === id ? 'aria-current="page"' : ''}><span aria-hidden="true"></span><span>${l}</span></button>`).join('');
   const ov = $('#overlay');
   if (S.picker || S.pickup || S.sheet) { ov.innerHTML = S.sheet ? backupSheetHTML() : S.pickup ? pickupHTML() : pickerHTML(); ov.hidden = false; } else { ov.hidden = true; ov.innerHTML = ''; }
@@ -1099,6 +1150,9 @@ function gitaSet(patch) {
 }
 const A = {
   tab: v => goTab(v),
+  toTop: () => $('#scroll').scrollTo({ top: 0, behavior: 'smooth' }),
+  jumpSec: v => { const h = document.getElementById(v); if (h) h.scrollIntoView({ behavior: 'smooth', block: 'start' }); },
+  openVirtue: v => { S.gSel = Number(v); goTab('gita'); requestAnimationFrame(() => { const b = document.querySelector('[data-a="gitaR"]'); if (b) b.closest('section').scrollIntoView({ block: 'center' }); }); },
   session: v => { S.session = v; render(); },
   prevDay: () => { S.off = Math.max(-59, S.off - 1); render(); },
   nextDay: () => { S.off = Math.min(0, S.off + 1); render(); },
@@ -1191,6 +1245,7 @@ const A = {
   },
 };
 
+$('#scroll').addEventListener('scroll', () => { updateDayBar(); updateSetBar(); }, { passive: true });
 document.addEventListener('click', e => {
   if (e.target.id === 'overlay') { A.closeSheet(); return; }
   const el = e.target.closest('[data-a]');
