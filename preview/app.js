@@ -119,10 +119,12 @@ const RANGES = {
   kriya: { hint: 'Count', cols: 5, step: 12, presets: [14, 24, 36, 72, 108].map(n => [n, String(n)]) },
   hongsau: { goal: 10, band: true, hint: 'Minutes · goal 10 or more', cols: 4, presets: BANDS },
   aum: { goal: 10, band: true, hint: 'Minutes · goal 10 or more', cols: 4, presets: BANDS },
-  silence: { band: true, hint: 'Minutes', cols: 4, presets: BANDS },
+  silence: { open: true, hint: 'Minutes', cols: 5, presets: [[5, '<10'], [10, '10'], [15, '15'], [20, '20']], plus: 5 },   // +5 for longer sittings
 };
 // how a stored value reads on screen (Hong-Sau and Aum use '<10' and '20+' bands)
 const bandLabel = v => !v ? '–' : v < 10 ? '<10' : v >= 20 ? '20+' : String(v);
+const silLabel = v => !v ? '–' : v < 10 ? '<10' : String(v);   // silence has no top band
+const silGoal = () => Number(S.settings.silenceGoal) || 0;      // optional, per sitting; 0 = none
 const fmtSilence = (a, b) => {
   const t = a + b; if (!t) return '0 min';
   if (t < 10) return '<10 min';
@@ -131,7 +133,7 @@ const fmtSilence = (a, b) => {
 const fmtVal = (k, v) => {
   if (ITEM[k].type !== 'mins') return String(v);
   if (!v) return '0 min';
-  if (RANGES[k].band && v < 10) return '<10 min';
+  if ((RANGES[k].band || RANGES[k].open) && v < 10) return '<10 min';
   if (RANGES[k].band && v >= 20) return '20+ min';
   return `${v} min`;
 };
@@ -582,7 +584,7 @@ function reviewHTML(d, list, k) {
     <div style="display:grid;grid-template-columns:repeat(${sleepOn() ? 3 : 2},minmax(0,1fr));gap:8px;padding-top:4px;border-top:1px solid var(--line)">
       ${tile('Kriyas', kriyaTotal(d.am) + kriyaTotal(d.pm), C.gold)}
       <div style="display:flex;flex-direction:column;gap:2px;align-items:center;text-align:center"><span class="kicker">Silence</span>
-        <span class="serif tnum" style="font-size:24px;color:${C.gold}">${bandLabel(d.am.silence)} · ${bandLabel(d.pm.silence)}</span>
+        <span class="serif tnum" style="font-size:24px;color:${C.gold}">${silLabel(d.am.silence)} · ${silLabel(d.pm.silence)}</span>
         <span style="font-size:10px;color:var(--muted)">min · AM · PM</span></div>
       ${sleepOn() ? `<button class="ghost" data-a="tab" data-v="sleep" aria-label="Slept ${sl.savedAt ? fmtHM(net) : 'not logged'}, open Sleep">${tile('Slept', sl.savedAt ? `${Math.floor(net / 60)}:${pad(net % 60)}` : '–', C.moon)}</button>` : ''}
     </div>
@@ -634,11 +636,13 @@ function viewToday() {
       const total = it.k === 'kriya' ? kriyaTotal(cur) : v;
       const extras = it.k === 'kriya' ? [cur.mm && `${MM_KRIYAS} MM`, cur.jm && `${JM_KRIYAS} JM`].filter(Boolean) : [];
       const shown = it.k === 'kriya' ? String(total) : fmtVal(it.k, v);
-      const hint = extras.length ? `${v} + ${extras.join(' + ')}` : R.hint;
-      const presets = R.presets.map(([n, l]) => `<button class="preset" data-a="setNum" data-v="${it.k}:${n}" aria-pressed="${v === n}" aria-label="${esc(it.name)} ${l}${it.type === 'mins' ? ' minutes' : ''}" style="padding:8px 0">${l}</button>`).join('');
+      const sg = it.k === 'silence' ? silGoal() : 0, reached = sg && v >= sg;
+      const hint = extras.length ? `${v} + ${extras.join(' + ')}` : sg ? `Minutes · goal ${sg}${reached ? ' ✓' : ''}` : R.hint;
+      const presets = R.presets.map(([n, l]) => `<button class="preset" data-a="setNum" data-v="${it.k}:${n}" aria-pressed="${v === n}" aria-label="${esc(it.name)} ${l}${it.type === 'mins' ? ' minutes' : ''}" style="padding:8px 0">${l}</button>`).join('')
+        + (R.plus ? `<button class="preset" data-a="stepNum" data-v="${it.k}:${R.plus}" aria-pressed="${v > R.presets.at(-1)[0]}" aria-label="${esc(it.name)}: add ${R.plus} minutes" style="padding:8px 0">+${R.plus}</button>` : '');
       return `<div class="row" style="flex-direction:column;align-items:stretch;gap:6px;padding:12px 16px 14px" role="group" aria-label="${esc(it.name)}">
         <div style="display:flex;align-items:center;gap:12px">
-          <div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:1px"><span style="font-size:15px;font-weight:500">${esc(it.name)}</span><span style="font-size:12px;color:var(--muted)">${esc(hint)}</span></div>
+          <div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:1px"><span style="font-size:15px;font-weight:500">${esc(it.name)}</span><span style="font-size:12px;color:${reached ? C.gold : 'var(--muted)'}">${esc(hint)}</span></div>
           ${R.step ? `<button class="preset" data-a="stepNum" data-v="${it.k}:-${R.step}" aria-label="${esc(it.name)} minus ${R.step}" style="padding:6px 10px;font-size:12px;opacity:${v ? 1 : .35}" ${v ? '' : 'disabled'}>−${R.step}</button>` : ''}
           <div id="val-${it.k}" class="serif tnum" style="font-size:26px;line-height:1;min-width:${R.step ? 44 : 0}px;text-align:center;color:${done ? C.gold : total ? C.pale : C.muted}">${shown}</div>
           ${R.step ? `<button class="preset" data-a="stepNum" data-v="${it.k}:${R.step}" aria-label="${esc(it.name)} plus ${R.step}" style="padding:6px 10px;font-size:12px">+${R.step}</button>` : ''}
@@ -785,7 +789,7 @@ function viewHistory() {
 }
 
 // reflection over the last 14 days; long meditation and weekly fasting over 12 weeks; the 3-day fast over 6 months
-function overTimeHTML(block, grid14, barRow, last) {
+function overTimeHTML(block, grid14, barRow, last, only) {
   const st = S.settings, D = S.data, out = [];
   const has = f => Object.values(D).some(x => x && x[f]);
   const word = (labels, a) => { const f = a.filter(Boolean); return f.length ? labels[Math.round(f.reduce((p, c) => p + c, 0) / f.length) - 1] : '–'; };
@@ -795,7 +799,15 @@ function overTimeHTML(block, grid14, barRow, last) {
   const weeks = Array.from({ length: 12 }, (_, i) => { const t = dayAt(0); t.setDate(t.getDate() - t.getDay() - 7 * (11 - i)); return weekKeys(keyOf(t)); });
   const wkLabel = '<div style="display:flex;justify-content:space-between;font-size:11px;color:var(--muted);margin-top:-4px"><span>12 weeks ago</span><span>this week</span></div>';
   let wn = 0;
-  const grid12 = (inner, txt) => { const id = 'w' + wn++; return `<div style="position:relative"><div style="display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:5px;align-items:end;height:64px">${inner}</div>${txt ? tapCols(id, 12, 5) : ''}</div>${txt ? barInfo(id, i => ({ when: 'Week of ' + fmtShort(parseKey(weeks[i][0])), txt: txt(i) })) : ''}`; };
+  const grid12 = (inner, txt) => { const id = 'w' + (only ? 's' : '') + wn++; return `<div style="position:relative"><div style="display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:5px;align-items:end;height:64px">${inner}</div>${txt ? tapCols(id, 12, 5) : ''}</div>${txt ? barInfo(id, i => ({ when: 'Week of ' + fmtShort(parseKey(weeks[i][0])), txt: txt(i) })) : ''}`; };
+  if (only === 'silence') {
+    // the average sitting, week by week: growth over months, not days
+    if ((st.hidden || []).includes('silence')) return '';
+    const per = weeks.map(w => { let m = 0, n = 0; w.forEach(kk => ['am', 'pm'].forEach(p => { const v = day(kk)[p].silence; if (v) { m += v; n++; } })); return n ? Math.round(m / n) : 0; });
+    const sg = silGoal(), top = Math.max(20, sg, ...per), now = per.filter(Boolean).at(-1) || 0;
+    const line = sg ? `<div aria-hidden="true" style="position:absolute;left:0;right:0;bottom:${sg / top * 100}%;border-top:1px dashed rgba(244,227,161,.55);pointer-events:none"></div>` : '';
+    return block('Silence over 12 weeks', sg ? `goal ${sg} min a sitting` : `about ${now} min a sitting`, grid12(line + per.map(v => `<div style="height:${v ? Math.max(6, v / top * 100) : 3}%;border-radius:3px;background:${v ? (sg && v >= sg ? C.gold : '#C9A24A') : C.off};opacity:${v ? 1 : .6}"></div>`).join(''), i => per[i] ? `about ${per[i]} min a sitting` : 'no silence logged') + wkLabel);
+  }
   if (st.longOn || has('long')) {
     // every long meditation counts: bars show each week's total hours; the heading the number of sessions
     const h = weeks.map(w => w.reduce((m, kk) => m + day(kk).long, 0)), c = weeks.map(w => w.filter(kk => day(kk).long > 0).length);
@@ -872,6 +884,7 @@ function viewTrends() {
     </div>
     ${block('Kriyas per day', `avg ${avg(kr)}`, grid14(barRow(kr, Math.max(1, ...kr), C.gold), i => kr[i] ? `${kr[i]} Kriyas` : 'no Kriyas logged'))}
     ${block('Silence per day', `about ${avg(si)} min a day`, grid14(barRow(si, Math.max(1, ...si), '#C9A24A'), i => si[i] ? `${si[i]} min of silence` : 'no silence logged'))}
+    ${overTimeHTML(block, grid14, barRow, last, 'silence')}
     ${readingTrendHTML(last)}
     ${virtueTrendHTML()}
     ${overTimeHTML(block, grid14, barRow, last)}
@@ -904,7 +917,9 @@ function viewSettings() {
     <div id="techniques" class="kicker" style="font-size:12px;margin:4px 0 -8px 4px;scroll-margin-top:calc(env(safe-area-inset-top) + 50px)">Techniques I practice</div>
     <div class="card" style="overflow:hidden">
       ${ITEMS.filter(it => !it.reading).map(it => { const nm = it.name, on = !(st.hidden || []).includes(it.k);
-        return row(esc(nm), it.optional ? 'Not needed for a complete day' : '', sw('toggleItem', it.k, nm, on)) + (it.k === 'affirm' && on ? `<div style="padding:0 16px 14px"><textarea data-i="affirmText" rows="3" maxlength="400" placeholder="Type the affirmation you are practicing…" aria-label="Your affirmation" style="width:100%;box-sizing:border-box">${esc(st.affirmation || '')}</textarea><div style="font-size:12px;color:var(--subtle);margin-top:6px">It appears on your Practice page as a reminder.</div>${affirmLogHTML(st)}</div>` : ''); }).join('')}
+        return row(esc(nm), it.optional ? 'Not needed for a complete day' : '', sw('toggleItem', it.k, nm, on))
+          + (it.k === 'silence' && on ? `<div style="border-top:1px solid var(--line)">${row('Silence goal', 'Per sitting · optional, raise it when you are ready', stepper('silGoalDec', 'silGoalInc', `<span style="font-size:${silGoal() ? 20 : 15}px">${silGoal() ? `${silGoal()} min` : 'None'}</span>`, 'silence goal'))}</div>` : '')
+          + (it.k === 'affirm' && on ? `<div style="padding:0 16px 14px"><textarea data-i="affirmText" rows="3" maxlength="400" placeholder="Type the affirmation you are practicing…" aria-label="Your affirmation" style="width:100%;box-sizing:border-box">${esc(st.affirmation || '')}</textarea><div style="font-size:12px;color:var(--subtle);margin-top:6px">It appears on your Practice page as a reminder.</div>${affirmLogHTML(st)}</div>` : ''); }).join('')}
     </div>
     <p style="margin:-8px 4px 0;font-size:12px;line-height:1.5;color:var(--subtle)">Switched-off techniques are hidden from the Practice screen. Anything already logged for them is kept.</p>
     <div id="sec-reflection" class="kicker" style="font-size:12px;margin:4px 0 -8px 4px;scroll-margin-top:calc(env(safe-area-inset-top) + 50px)">Today’s reflection</div>
@@ -1226,6 +1241,8 @@ const A = {
   sleepPick: v => { const [f, val] = v.split(':'); sleepSet({ [f]: val }); },
   saveSleep: () => { update(curKey(), 'sleep', { savedAt: Date.now() }); toast('Sleep saved'); },
   goalInc: () => setSettings({ goal: Math.min(600, S.settings.goal + 15) }),
+  silGoalInc: () => setSettings({ silenceGoal: Math.min(180, silGoal() + 5) }),
+  silGoalDec: () => setSettings({ silenceGoal: Math.max(0, silGoal() - 5) }),
   goalDec: () => setSettings({ goal: Math.max(240, S.settings.goal - 15) }),
   goTechniques: () => { goTab('settings'); const t = $('#techniques'); if (t && t.scrollIntoView) t.scrollIntoView({ block: 'start' }); },
   setReadGoal: v => { const [k, g] = v.split(':'); setSettings({ readGoal: { ...(S.settings.readGoal || {}), [k]: g } }); },
