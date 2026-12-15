@@ -278,7 +278,7 @@ const REDUCED = !!(window.matchMedia && window.matchMedia('(prefers-reduced-moti
 (() => {
   const css = `
   .lb-petal{transform-box:view-box;transform-origin:100px 78px}
-  .lb.play .lb-petal{animation:lbOpen 1.8s cubic-bezier(.2,.8,.2,1) both;animation-delay:var(--d)}
+  .lb.wait .lb-petal{opacity:0;transform:scale(.12)}.lb.wait .lb-raywrap{opacity:0}.lb.play .lb-petal{animation:lbOpen 1.8s cubic-bezier(.2,.8,.2,1) both;animation-delay:var(--d)}
   @keyframes lbOpen{from{transform:scale(.12);opacity:0}to{transform:scale(1);opacity:1}}
   .lb-rays{transform-box:view-box;transform-origin:100px 54px;animation:lbSpin 70s linear infinite}
   .lb.play .lb-raywrap{animation:lbFade 2.4s ease-out both}
@@ -321,7 +321,7 @@ const ART = {
     const rays = Array.from({ length: 24 }, (_, i) => { const a = i * Math.PI / 12, r1 = 30, r2 = i % 2 ? 72 : 96; return `<path d="M${(100 + r1 * Math.cos(a)).toFixed(1)} ${(54 + r1 * Math.sin(a)).toFixed(1)} L${(100 + r2 * Math.cos(a)).toFixed(1)} ${(54 + r2 * Math.sin(a)).toFixed(1)}"/>`; }).join('');
     const petal = (d, delay, fill) => `<path class="lb-petal" style="--d:${delay}s" d="${d}" fill="${fill}"/>`;
     const sparks = [[52, 30, 0], [150, 24, .7], [30, 58, 1.3], [172, 56, .4], [100, 2, 1.9], [76, 14, 1.1], [128, 10, 2.3]].map(([x, y, d]) => `<path class="lb-spark" style="--d:${d}s" transform="translate(${x} ${y})" d="M0 -5 L1.2 -1.2 L5 0 L1.2 1.2 L0 5 L-1.2 1.2 L-5 0 L-1.2 -1.2 Z" fill="#F7DC8A" stroke="none"/>`).join('');
-    return `<svg aria-hidden="true" class="lb${play ? ' play' : ''}" width="${w}" height="${Math.round(w * .62)}" viewBox="0 -10 200 124" fill="none" stroke="#F4D98A" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round" style="overflow:visible">
+    return `<svg aria-hidden="true" class="lb${play ? ' wait' : ''}" width="${w}" height="${Math.round(w * .62)}" viewBox="0 -10 200 124" fill="none" stroke="#F4D98A" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round" style="overflow:visible">
       <defs><radialGradient id="lbG"><stop offset="0" stop-color="#F7DC8A" stop-opacity=".5"/><stop offset="1" stop-color="#F7DC8A" stop-opacity="0"/></radialGradient></defs>
       <g class="lb-raywrap"><g class="lb-rays" stroke-opacity=".28" stroke-width="1">${rays}</g></g>
       <circle class="lb-glow" cx="100" cy="54" r="54" fill="url(#lbG)" stroke="none"/>
@@ -488,6 +488,14 @@ function dayHint(d, chk) {
   const parts = [chk.miss.am.length && `${mo}: ${L(chk.miss.am)}`, chk.miss.pm.length && `${ev}: ${L(chk.miss.pm)}`, chk.miss.day.length && `${dy}: ${L(chk.miss.day)}`].filter(Boolean);
   return parts.length ? `Not yet a complete day. Missed ${parts.join('; ')}` : '';
 }
+// the lotus waits, closed, and blooms when it comes into view (after Save it is usually below the screen)
+function armBloom() {
+  const el = document.querySelector('.lb.wait'); if (!el) return;
+  const go = () => { el.classList.remove('wait'); el.classList.add('play'); S.bloomPlayed = S.bloomKey; };
+  if (REDUCED || !('IntersectionObserver' in window)) return go();
+  const io = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) { io.disconnect(); setTimeout(go, 120); } }, { threshold: 0.6 });
+  io.observe(el);
+}
 function celebrate() {
   if (REDUCED) return;
   const el = document.createElement('div');
@@ -598,7 +606,7 @@ function viewToday() {
   const status = s => s.savedAt ? 'Logged ' + new Date(s.savedAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : 'Not logged';
   const tab = (id, label, st) => `<button data-a="session" data-v="${id}" aria-pressed="${S.session === id}" style="border:none;border-radius:10px;padding:10px 8px;font-size:15px;font-weight:600;letter-spacing:.02em;background:${S.session === id ? '#233663' : 'transparent'};color:${S.session === id ? '#F4E3A1' : C.muted};display:flex;flex-direction:column;align-items:center;gap:2px"><span>${label}</span><span style="font-size:11px;font-weight:400;opacity:.8">${st}</span></button>`;
   const chk = dayCheck(d), full = chk.full, playBloom = full && S.bloomPlayed !== k, hint = dayHint(d, chk);
-  if (full) S.bloomPlayed = k;
+  if (playBloom) S.bloomKey = k;   // marked played only once it is actually seen (armBloom)
   const check = (it, v, extra = '') => `<button data-a="toggle" data-v="${it.k}" aria-label="${esc(it.name)} done" aria-pressed="${!!v}" style="width:30px;height:30px;border-radius:15px;flex:none;display:flex;align-items:center;justify-content:center;border:${v ? 'none' : '1.5px solid #5A6B98'};background:${v ? C.gold : 'transparent'};color:#1A1608;font-size:15px;font-weight:700;padding:0;${extra}">${v ? '✓' : ''}</button>`;
   const seenGroup = {};
   const rowOf = it => {
@@ -1197,7 +1205,7 @@ function render() {
   const TABS = TABS_ALL.filter(([id]) => id !== 'sleep' || sleepOn());
   sc.innerHTML = VIEWS[S.tab]();
   sc.scrollTop = top;
-  updateDayBar(); updateSetBar(); updateVBar();
+  updateDayBar(); updateSetBar(); updateVBar(); armBloom();
   $('#tabs').innerHTML = TABS.map(([id, l]) => `<button class="${id}" data-a="tab" data-v="${id}" ${(S.tab === 'journal' ? 'gita' : S.tab) === id ? 'aria-current="page"' : ''}><span aria-hidden="true"></span><span>${l}</span></button>`).join('');
   const ov = $('#overlay');
   if (S.picker || S.pickup || S.sheet) { ov.innerHTML = S.sheet ? backupSheetHTML() : S.pickup ? pickupHTML() : pickerHTML(); ov.hidden = false; } else { ov.hidden = true; ov.innerHTML = ''; }
