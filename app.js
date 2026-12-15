@@ -749,35 +749,36 @@ function nightBed(k) {
 function netSleepK(k) { const x = S.data[k], b = nightBed(k); return x && x.sleep && x.sleep.savedAt && b ? Math.max(0, dur(b, x.sleep.wake) - (x.sleep.awake || 0)) : 0; }
 
 function viewHistory() {
-  const D = S.data, so = sleepOn(), cols = so ? '1.3fr .5fr .5fr .7fr .9fr' : '1.3fr .5fr .5fr .7fr'; let sleepSum = 0, sleepN = 0, weekKriya = 0; const bars = [], rows = [], krs = [];
+  // silence, not sleep: sitting in silence after the techniques is the part most easily cut short
+  const D = S.data, so = !(S.settings.hidden || []).includes('silence'), cols = so ? '1.3fr .5fr .5fr .7fr .9fr' : '1.3fr .5fr .5fr .7fr'; let weekSi = 0, weekKriya = 0; const bars = [], rows = [], krs = [];
   for (let i = 0; i < 14; i++) {
     const dd = dayAt(-i), x = D[keyOf(dd)];
     const kr = x ? kriyaTotal(x.am) + kriyaTotal(x.pm) : 0;
-    const sm = netSleepK(keyOf(dd));
+    const sm = ((x && x.am && x.am.silence) || 0) + ((x && x.pm && x.pm.silence) || 0);
     rows.push(`<button data-a="openDay" data-v="${-i}" style="width:100%;background:none;border:none;border-top:1px solid var(--line);text-align:left;display:grid;grid-template-columns:${cols};gap:6px;align-items:center;padding:12px 16px;font-size:14px">
       <span style="font-weight:500">${i === 0 ? 'Today' : esc(dd.toLocaleDateString([], { weekday: 'short', day: 'numeric' }))}</span>
       <span aria-label="Morning ${x && x.am && x.am.savedAt ? 'logged' : 'not logged'}" style="width:10px;height:10px;border-radius:5px;background:${x && x.am && x.am.savedAt ? C.gold : C.off}"></span>
       <span aria-label="Evening ${x && x.pm && x.pm.savedAt ? 'logged' : 'not logged'}" style="width:10px;height:10px;border-radius:5px;background:${x && x.pm && x.pm.savedAt ? C.gold : C.off}"></span>
-      <span class="tnum gold">${kr || '–'}</span>${so ? `<span class="tnum moon" style="text-align:right">${sm ? fmtHM(sm) : '–'}</span>` : ''}</button>`);
+      <span class="tnum gold">${kr || '–'}</span>${so ? `<span class="tnum gold" style="text-align:right">${sm ? `${sm} min` : '–'}</span>` : ''}</button>`);
     if (i < 7) {
-      weekKriya += kr; if (sm) { sleepSum += sm; sleepN++; }
+      weekKriya += kr; weekSi += sm;
       krs.unshift({ kr, dd, i });
-      if (so) bars.unshift(`<div style="display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:6px;height:100%"><div class="tnum" style="font-size:10px;color:var(--muted)">${sm ? (sm / 60).toFixed(1) : ''}</div><div style="width:100%;max-width:26px;height:${Math.max(4, Math.min(100, sm / 600 * 100)) * .78}%;border-radius:6px;background:var(--moon);opacity:${i === 0 ? 1 : .55}"></div><div style="font-size:11px;color:var(--muted)">${esc(dd.toLocaleDateString([], { weekday: 'narrow' }))}</div></div>`);
+      if (so) bars.unshift(`<div style="display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:6px;height:100%"><div class="tnum" style="font-size:10px;color:var(--muted)">${sm || ''}</div><div style="width:100%;max-width:26px;height:${Math.max(4, Math.min(100, sm / 40 * 100)) * .78}%;border-radius:6px;background:#C9A24A;opacity:${i === 0 ? 1 : .55}"></div><div style="font-size:11px;color:var(--muted)">${esc(dd.toLocaleDateString([], { weekday: 'narrow' }))}</div></div>`);
     }
   }
-  // with sleep switched off, the week's bars show kriyas instead
+  // with silence switched off, the week's bars show kriyas instead
   if (!so) { const mx = Math.max(1, ...krs.map(o => o.kr)); krs.forEach(({ kr, dd, i }) => bars.push(`<div style="display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:6px;height:100%"><div class="tnum" style="font-size:10px;color:var(--muted)">${kr || ''}</div><div style="width:100%;max-width:26px;height:${Math.max(4, kr / mx * 100) * .78}%;border-radius:6px;background:var(--gold);opacity:${i === 0 ? 1 : .55}"></div><div style="font-size:11px;color:var(--muted)">${esc(dd.toLocaleDateString([], { weekday: 'narrow' }))}</div></div>`)); }
   return `<div class="wrap">
     <header><div style="font-size:13px;color:var(--muted)">Last 7 days</div><h1 class="title">History</h1></header>
     <div class="card" style="padding:18px;display:flex;flex-direction:column;gap:14px">
       <div style="display:grid;grid-template-columns:${so ? '1fr 1fr' : '1fr'};gap:12px">
-        ${so ? `<div><div class="kicker">Avg sleep</div><div class="serif" style="font-size:28px;color:var(--moon)">${sleepN ? fmtHM(Math.round(sleepSum / sleepN)) : '–'}</div></div>` : ''}
+        ${so ? `<div><div class="kicker">Silence this week</div><div class="serif" style="font-size:28px;color:var(--gold)">${weekSi ? `<span style="font-size:15px;color:var(--muted)">about </span>${fmtHM(weekSi)}` : '–'}</div></div>` : ''}
         <div><div class="kicker">Kriyas this week</div><div class="serif" style="font-size:28px;color:var(--gold)">${weekKriya}</div></div>
       </div>
       <div style="display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px;align-items:end;height:120px">${bars.join('')}</div>
     </div>
     <div class="card" style="overflow:hidden">
-      <div style="display:grid;grid-template-columns:${cols};gap:6px;padding:10px 16px;font-size:11px;color:var(--subtle);text-transform:uppercase;letter-spacing:.06em"><span>Day</span><span>AM</span><span>PM</span><span>Kriya</span>${so ? '<span style="text-align:right">Sleep</span>' : ''}</div>
+      <div style="display:grid;grid-template-columns:${cols};gap:6px;padding:10px 16px;font-size:11px;color:var(--subtle);text-transform:uppercase;letter-spacing:.06em"><span>Day</span><span>AM</span><span>PM</span><span>Kriya</span>${so ? '<span style="text-align:right">Silence</span>' : ''}</div>
       ${rows.join('')}
     </div>
   </div>`;
