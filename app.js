@@ -294,7 +294,7 @@ const REDUCED = !!(window.matchMedia && window.matchMedia('(prefers-reduced-moti
   @keyframes twinkle{0%,100%{opacity:0;transform:scale(.3)}50%{opacity:1;transform:scale(1.15)}}
   .celebrate{position:fixed;inset:0;z-index:30;pointer-events:none;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;background:radial-gradient(circle at 50% 55%,rgba(244,217,138,.28),rgba(14,26,54,0) 62%);animation:celFade 3.4s ease-out forwards}
   .celebrate svg{width:min(130vw,860px);height:auto;animation:celGrow 3.4s cubic-bezier(.2,.7,.2,1) forwards}
-  .celebrate .msg{font-family:var(--caps);letter-spacing:.18em;text-transform:uppercase;font-size:13px;color:#F7DC8A;animation:celMsg 3.4s ease-out forwards}
+  .celebrate .msg{font-family:var(--caps);letter-spacing:.18em;text-transform:uppercase;font-size:13px;color:#F7DC8A;position:absolute;left:0;right:0;top:calc(50% + 64px);width:max-content;margin:0 auto;padding:9px 30px;border-radius:999px;background:rgba(14,26,54,.95);box-shadow:0 0 26px 18px rgba(14,26,54,.85);animation:celMsg 3.4s ease-out forwards}
   @keyframes celGrow{0%{transform:scale(.12);opacity:0}20%{opacity:1}100%{transform:scale(1.2);opacity:0}}
   @keyframes celFade{0%{opacity:0}12%{opacity:1}75%{opacity:1}100%{opacity:0}}
   @keyframes celMsg{0%,25%{opacity:0;transform:translateY(8px)}45%,80%{opacity:1;transform:none}100%{opacity:0}}
@@ -1233,7 +1233,7 @@ const A = {
     // celebrate the first save that makes the day complete, including an update to a session saved earlier
     const k = curKey(); S.celebrated = S.celebrated || {};
     update(k, S.session, { savedAt: Date.now() });
-    if (isFullDay(day(k)) && !S.celebrated[k]) { S.celebrated[k] = true; celebrate(); toast('A complete day of practice'); return; } toast(`${S.session === 'am' ? 'Morning' : 'Evening'} practice saved`); },
+    if (isFullDay(day(k)) && !S.celebrated[k]) { S.celebrated[k] = true; celebrate(); if (REDUCED) toast('A complete day of practice'); return; } toast(`${S.session === 'am' ? 'Morning' : 'Evening'} practice saved`); },
   wakeInc: () => { const s = day(curKey()).sleep; sleepSet({ wakeups: Math.min(12, s.wakeups + 1) }); },
   wakeDec: () => { const s = day(curKey()).sleep; sleepSet({ wakeups: Math.max(0, s.wakeups - 1) }); },
   awakeInc: () => { const s = day(curKey()).sleep; sleepSet({ awake: s.awake + 5 }); },
