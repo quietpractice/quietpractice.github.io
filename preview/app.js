@@ -134,7 +134,7 @@ const RANGES = {
   kriya: { hint: 'Count', cols: 5, step: 12, presets: [14, 24, 36, 72, 108].map(n => [n, String(n)]) },
   hongsau: { goal: 10, band: true, hint: 'Minutes · goal 30', cols: 3, presets: BANDS },
   aum: { goal: 10, band: true, hint: 'Minutes · goal 30', cols: 3, presets: BANDS },
-  silence: { open: true, hint: 'Minutes', cols: 5, presets: [[5, '<10'], [10, '10'], [15, '15'], [20, '20']], plus: 5 },   // +5 for longer sittings
+  silence: { open: true, hint: 'Minutes', cols: 5, presets: [[5, '<10'], [10, '10'], [15, '15'], [20, '20'], [30, '30']], plus: 5 },   // one small line like Aum; +5 for longer sittings
 };
 const silLabel = v => !v ? '–' : v < 10 ? '<10' : String(v);   // silence has no top band
 const silGoal = () => Number(S.settings.silenceGoal) || 0;      // optional, per sitting; 0 = none
@@ -642,6 +642,16 @@ function viewToday() {
         ? `<button class="ghost" data-a="openPosture" style="flex:1;min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:1px;padding:10px 0;text-align:left">${titleEl}<span style="font-size:12px;font-weight:500;color:var(--gold);white-space:nowrap">How to sit ›</span></button>`
         : `<div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:1px;padding:10px 0">${titleEl}<span style="font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(gsub)}</span></div>`;
       return `<div class="row" role="group" aria-label="${esc(G.title)}">${left}<div style="display:flex;gap:4px;margin-right:-6px">${checks}</div></div>`;
+    }
+    if (it.k === 'silence') {
+      // the same small buttons as Hong-Sau and Aum, with +5 for longer sittings; the minutes show in the line under the name
+      const R = RANGES.silence, sg = silGoal(), reached = sg && v >= sg, onPreset = R.presets.some(([n]) => n === v);
+      const btn = ([n, l]) => { const on = v === n, goal = sg && n === sg && !on;
+        return `<button class="preset" data-a="setNum" data-v="silence:${n}" aria-pressed="${on}" aria-label="Sitting in silence ${l} minutes${n === sg ? ', your goal' : ''}" style="width:35px;padding:7px 0;font-size:13px;letter-spacing:-.02em;${goal ? 'color:var(--gold);font-weight:800' : ''}">${l}</button>`; };
+      const plus = `<button class="preset" data-a="stepNum" data-v="silence:${R.plus}" aria-pressed="${!!v && !onPreset}" aria-label="Sitting in silence: add ${R.plus} minutes" style="width:35px;padding:7px 0;font-size:13px;letter-spacing:-.02em">+${R.plus}</button>`;
+      const mins = v ? fmtVal('silence', v) : 'Minutes';
+      const sub = sg ? `${mins} · goal ${sg}${reached ? ' ✓' : ''}` : mins;
+      return `<div class="row" role="group" aria-label="Sitting in silence, minutes" style="align-items:center;padding:10px 14px 10px 16px"><div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:1px"><span style="font-size:15px;font-weight:500;line-height:1.25">${esc(it.name)}</span><span id="val-silence" style="font-size:12px;color:${reached ? C.gold : v ? C.pale : 'var(--muted)'};white-space:nowrap">${esc(sub)}</span></div><div style="display:flex;gap:3px;flex:none">${R.presets.map(btn).join('')}${plus}</div></div>`;
     }
     if (RANGES[it.k] && RANGES[it.k].band) {
       const label = new Map(RANGES[it.k].presets);
