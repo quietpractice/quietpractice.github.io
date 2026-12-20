@@ -23,6 +23,8 @@ const ITEMS = [
   { k: 'ee', name: 'Energization Exercises', sub: 'EEs', type: 'bool' },
   { k: 'pray', name: 'Prayer', sub: 'With deep concentration', type: 'bool' },
   { k: 'chant', name: 'Chanting', sub: 'With feeling · feel the meaning', type: 'bool' },
+  // posture: a reminder tick at the start of the Preliminaries; not counted, so earlier complete days stay complete
+  { k: 'posture', name: 'Posture', sub: 'Seated posture · not counted toward a complete day', type: 'bool', group: 'prelim', short: 'Posture', optional: true },
   { k: 'tr', name: 'Tense & Relax', sub: 'T&R', type: 'bool', group: 'prelim', short: 'T&R' },
   { k: 'b20', name: '20-20-20 Breathing', sub: 'Breath', type: 'bool', group: 'prelim', short: '20-20-20' },
   { k: 'hongsau', name: 'Hong-Sau', sub: 'Minutes', type: 'mins' },
@@ -114,15 +116,26 @@ const kriyaTotal = s => (s ? (s.kriya || 0) + (s.mm ? MM_KRIYAS : 0) + (s.jm ? J
 // an item counts as done when checked, or when its value reaches its goal (default: anything above 0)
 const isDone = (it, v) => it.type === 'bool' ? !!v : v >= ((RANGES[it.k] && RANGES[it.k].goal) || 1);
 // Each counted practice is set with quick-set buttons: [stored value, button label]
-const BANDS = [[5, '<10'], [10, '10'], [15, '15'], [20, '20+']];
+// Hong-Sau through the day: a once-a-day reminder at four times; noticed only, never counted toward a complete day
+// the sun is drawn in gold and the horizon in the button's own colour; on a ticked (gold) button the sun turns dark to show
+const SUN = (inner) => sun => `<svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${inner(sun)}</svg>`;
+const HORIZON = '<path d="M3 17H21"/>';
+const HALF_SUN = SUN(c => `${HORIZON}<g stroke="${c}"><path d="M7 17a5 5 0 0 1 10 0"/><path d="M12 8.5V6.5M6.2 11.2 4.8 9.8M17.8 11.2l1.4-1.4"/></g>`);
+// midnight: no sun, just the horizon under a few scattered stars (small four-pointed sparkles)
+const STAR = (x, y, r) => `<path d="M${x} ${y - r}V${y + r}M${x - r} ${y}H${x + r}"/>`;
+const HS4 = [['sr', 'Sunrise', 'sunrise', HALF_SUN],
+  ['noon', 'Noon', 'noon', SUN(c => `<g stroke="${c}"><circle cx="12" cy="12" r="4"/><path d="M12 3.5v2M12 18.5v2M3.5 12h2M18.5 12h2M6 6l1.4 1.4M16.6 16.6 18 18M6 18l1.4-1.4M16.6 7.4 18 6"/></g>`)],
+  ['ss', 'Sunset', 'sunset', HALF_SUN],
+  ['mid', 'Midnight', 'midnight', SUN(() => `${HORIZON}<g stroke-width="1.4">${STAR(5.5, 5.5, 2)}${STAR(12, 11, 1.6)}${STAR(18.5, 7, 2.1)}</g>`)]];
+// one line of six: <10 is faded (below the minimum), 30 is the goal the Lessons give, so it stands out in gold
+const BANDS = [[5, '<10'], [10, '10'], [15, '15'], [20, '20'], [25, '25'], [30, '30']];
+const BAND_ROWS = [[5, 10, 15, 20, 25, 30]], BAND_GOAL = 30;
 const RANGES = {
   kriya: { hint: 'Count', cols: 5, step: 12, presets: [14, 24, 36, 72, 108].map(n => [n, String(n)]) },
-  hongsau: { goal: 10, band: true, hint: 'Minutes · goal 10 or more', cols: 4, presets: BANDS },
-  aum: { goal: 10, band: true, hint: 'Minutes · goal 10 or more', cols: 4, presets: BANDS },
+  hongsau: { goal: 10, band: true, hint: 'Minutes · goal 30', cols: 3, presets: BANDS },
+  aum: { goal: 10, band: true, hint: 'Minutes · goal 30', cols: 3, presets: BANDS },
   silence: { open: true, hint: 'Minutes', cols: 5, presets: [[5, '<10'], [10, '10'], [15, '15'], [20, '20']], plus: 5 },   // +5 for longer sittings
 };
-// how a stored value reads on screen (Hong-Sau and Aum use '<10' and '20+' bands)
-const bandLabel = v => !v ? '–' : v < 10 ? '<10' : v >= 20 ? '20+' : String(v);
 const silLabel = v => !v ? '–' : v < 10 ? '<10' : String(v);   // silence has no top band
 const silGoal = () => Number(S.settings.silenceGoal) || 0;      // optional, per sitting; 0 = none
 const fmtSilence = (a, b) => {
@@ -134,7 +147,6 @@ const fmtVal = (k, v) => {
   if (ITEM[k].type !== 'mins') return String(v);
   if (!v) return '0 min';
   if ((RANGES[k].band || RANGES[k].open) && v < 10) return '<10 min';
-  if (RANGES[k].band && v >= 20) return '20+ min';
   return `${v} min`;
 };
 
@@ -145,7 +157,7 @@ const DEMO = new URLSearchParams(location.search).has('demo');
 const PREVIEW = /\/preview\//.test(location.pathname);
 const NS = (PREVIEW ? 'preview.' : '') + (DEMO ? 'demo.' : '');
 const PKEY = NS + 'practiceLog.v1', SKEY = PKEY + '.settings', GKEY = NS + 'gitaQualities.v1';
-const emptySession = () => ({ lessons: false, ee: false, chant: false, tr: false, b20: false, mm: false, hongsau: 0, kriya: 0, k2: false, k34: false, jm: false, aum: 0, silence: 0, pray: false, devotion: false, savedAt: null });
+const emptySession = () => ({ lessons: false, ee: false, chant: false, posture: false, tr: false, b20: false, mm: false, hongsau: 0, kriya: 0, k2: false, k34: false, jm: false, aum: 0, silence: 0, pray: false, devotion: false, savedAt: null });
 const emptySleep = () => ({ bed: '22:00', wake: '06:00', wakeups: 0, awake: 0, back: null, rest: null, notes: '', savedAt: null });
 const defaultSettings = () => ({ goal: 450, hidden: ['k2', 'k34', ...NEW_ITEMS, ...NEW_ITEMS3], affirmation: '', readGoal: {}, otherTitle: '', longOn: false, fastOn: false, fast3On: false, depthOn: true, presenceOn: true, sleepOn: true });   // (no migration flags here: see normalizeSettings)
 // Kriya 3 and 4 used to be separate switches; fold any saved choice into the combined one
@@ -184,10 +196,10 @@ function seedDemo() {
   const practice = {};
   for (let off = -13; off <= 0; off++) {
     const i = off + 13, k = keyOf(dayAt(off));
-    const am = { ee: yes(0.9), tr: yes(0.85), b20: yes(0.8), hongsau: pick([10, 15, 15, 20, 20, 25]), aum: pick([0, 5, 10, 10, 15, 20]),
+    const am = { ee: yes(0.9), posture: yes(0.85), tr: yes(0.85), b20: yes(0.8), hongsau: pick([10, 15, 15, 20, 20, 25]), aum: pick([0, 5, 10, 10, 15, 20]),
       mm: yes(0.85), kriya: pick([14, 24, 24, 36, 36, 48, 60, 72]), jm: yes(0.8), silence: pick([5, 10, 10, 15, 20, 25, 30]),
       savedAt: at(off, 6, 20 + Math.floor(rnd() * 50)) };
-    let pm = { ee: yes(0.7), tr: yes(0.6), b20: yes(0.6), hongsau: pick([5, 10, 10, 15, 20]), aum: pick([0, 0, 5, 10]),
+    let pm = { ee: yes(0.7), posture: yes(0.6), tr: yes(0.6), b20: yes(0.6), hongsau: pick([5, 10, 10, 15, 20]), aum: pick([0, 0, 5, 10]),
       mm: yes(0.6), kriya: pick([14, 14, 14, 24, 24, 36]), jm: yes(0.6), silence: pick([0, 5, 5, 10, 15]),
       savedAt: at(off, 20, 40 + Math.floor(rnd() * 55)) };
     am.chant = am.ee; pm.chant = pm.ee; am.pray = am.ee; pm.pray = pm.ee; am.devotion = am.jm; pm.devotion = pm.jm;
@@ -201,7 +213,7 @@ function seedDemo() {
       notes: '', savedAt: at(off, 6, 10 + Math.floor(rnd() * 20)) };
     practice[k] = { am, pm, sleep, lessons: yes(0.7) };
     // today: a full, typical morning already saved; the evening is left for the viewer to fill in
-    if (off === 0) practice[k] = { am: { ee: true, chant: true, pray: true, devotion: true, tr: true, b20: true, hongsau: 20, aum: 10, mm: true, kriya: 36, jm: true, silence: 15,
+    if (off === 0) practice[k] = { am: { ee: true, chant: true, pray: true, devotion: true, posture: true, tr: true, b20: true, hongsau: 20, aum: 10, mm: true, kriya: 36, jm: true, silence: 15,
       savedAt: at(0, 6, 40) }, pm: {}, lessons: true,
       sleep: { ...sleep, bed: '22:25', wake: '05:40', wakeups: 1, awake: 10, back: 'easy', rest: 'ok' } };   // last night: a little short, like most
   }
@@ -248,7 +260,7 @@ function day(k) {
   const lessons = typeof d.lessons === 'boolean' ? d.lessons : !!((d.am && d.am.lessons) || (d.pm && d.pm.lessons));
   const sess = x => { const o = { ...emptySession(), ...x }; if (x && typeof x.k34 !== 'boolean') o.k34 = !!(x.k3 || x.k4); return o; };
   const daily = Object.fromEntries(ITEMS.filter(it => it.daily && it.k !== 'lessons').map(it => [it.k, !!d[it.k]]));   // once-a-day switches
-  return { ...daily, long: Number(d.long) || 0, fast: !!d.fast, fast3: !!d.fast3, depth: Number(d.depth) || 0, presence: Number(d.presence) || 0, am: sess(d.am), pm: sess(d.pm), sleep: { ...emptySleep(), ...d.sleep }, lessons, pickup: d.pickup || (d.lessonNo || d.lessonPages ? { lesson: d.lessonNo || '', page: d.lessonPages || '', para: '' } : null) };
+  return { ...daily, long: Number(d.long) || 0, fast: !!d.fast, fast3: !!d.fast3, depth: Number(d.depth) || 0, presence: Number(d.presence) || 0, am: sess(d.am), pm: sess(d.pm), sleep: { ...emptySleep(), ...d.sleep }, lessons, pickup: d.pickup || (d.lessonNo || d.lessonPages ? { lesson: d.lessonNo || '', page: d.lessonPages || '', para: '' } : null), hs4: { ...d.hs4 } };
 }
 function update(k, part, patch, rerender = true) {
   const cur = day(k);
@@ -350,7 +362,7 @@ const ART = {
       </g></svg>`;
   },
   lotus: (w, op) => `<svg aria-hidden="true" width="${w}" height="${Math.round(w * .45)}" viewBox="0 0 200 90" fill="none" stroke="#E2BE62" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round" style="opacity:${op}"><path d="M100 10 C86 30 86 58 100 72 C114 58 114 30 100 10 Z" fill="rgba(226,190,98,.08)"/><path d="M100 72 C80 64 68 44 70 22 C86 30 96 50 100 72 Z"/><path d="M100 72 C120 64 132 44 130 22 C114 30 104 50 100 72 Z"/><path d="M100 74 C72 74 48 60 36 40 C60 42 84 54 100 74 Z" stroke-opacity=".8"/><path d="M100 74 C128 74 152 60 164 40 C140 42 116 54 100 74 Z" stroke-opacity=".8"/><path d="M100 77 C76 82 50 80 30 70 C54 66 80 68 100 77 Z" stroke-opacity=".6"/><path d="M100 77 C124 82 150 80 170 70 C146 66 120 68 100 77 Z" stroke-opacity=".6"/><path d="M44 84 H156" stroke-opacity=".35"/><path d="M68 88 H132" stroke-opacity=".2"/><circle cx="100" cy="4" r="1.2" fill="#F4E3A1" stroke="none"/></svg>`,
-  moon: `<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24"><path d="M14 3 A9 9 0 1 0 21 15 A7 7 0 1 1 14 3 Z" fill="#E2BE62" opacity=".75"/></svg>`,
+  moon: `<svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24"><path d="M14 3 A9 9 0 1 0 21 15 A7 7 0 1 1 14 3 Z" fill="#E2BE62" opacity=".75"/></svg>`,
   diya: `<svg aria-hidden="true" width="44" height="44" viewBox="0 0 40 40" fill="none"><circle cx="20" cy="14" r="11" fill="rgba(247,220,138,.12)"/><path d="M20 5 C24 11 25 15 20 20 C15 15 16 11 20 5 Z" fill="#F4D98A"/><path d="M20 12 C21.5 14.5 21.5 16.5 20 18.5 C18.5 16.5 18.5 14.5 20 12 Z" fill="#FBF5E3" opacity=".8"/><path d="M8 24 C10 32 30 32 32 24 Z" stroke="#E2BE62" stroke-width="1.3" stroke-linejoin="round"/><path d="M20 20 V24" stroke="#E2BE62" stroke-width="1.2"/></svg>`,
   battlefield: (() => {
     const L = [[8, 74], [18, 66], [28, 78], [38, 60], [48, 70], [58, 76], [68, 64], [78, 72], [88, 58], [98, 68], [108, 74], [118, 80]];
@@ -598,6 +610,13 @@ function reviewHTML(d, list, k) {
     </div>
   </section>`;
 }
+// the four times sit on their own line under Hong-Sau; ticks are kept for the day, in either session
+function hs4HTML(d) {
+  const t = d.hs4 || {};
+  // shaped and spaced like the minute buttons above, so the four sit right under 15 · 20 · 25 · 30
+  const btn = ([f, label, word, icon]) => `<div style="width:35px;display:flex;flex-direction:column;align-items:center;gap:3px"><button class="preset" data-a="toggleHs4" data-v="${f}" aria-label="Hong-Sau at ${word}" aria-pressed="${!!t[f]}" style="width:35px;height:32px;padding:0;display:flex;align-items:center;justify-content:center">${icon(t[f] ? 'currentColor' : C.gold)}</button><span aria-hidden="true" style="font-size:9.5px;color:var(--muted);white-space:nowrap">${label}</span></div>`;
+  return `<div class="row" role="group" aria-label="Hong-Sau throughout the day" style="align-items:flex-start;padding:0 14px 10px 16px;min-height:0;border-top:none"><div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:1px;padding-top:2px"><span style="font-size:13px">Throughout the day</span><span style="font-size:11px;color:var(--subtle);white-space:nowrap">Toward changelessness</span></div><div style="display:flex;gap:3px;flex:none">${HS4.map(btn).join('')}</div></div>`;
+}
 function viewToday() {
   const k = keyOf(dayAt(S.off)), d = day(k), cur = d[S.session];
   const list = shown();
@@ -617,14 +636,25 @@ function viewToday() {
       const members = list.filter(x => x.group === it.group);
       const checks = members.map(m => `<div style="display:flex;flex-direction:column;align-items:center;gap:3px;min-width:52px">${check(m, valOf(m))}<span aria-hidden="true" style="font-size:10px;color:var(--muted);white-space:nowrap">${esc(m.short)}</span></div>`).join('');
       const G = GROUPS[it.group], gsub = G.sub || members.map(m => m.name.replace(' Breathing', '')).join(' · ');
-      return `<div class="row" role="group" aria-label="${esc(G.title)}"><div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:1px;padding:10px 0"><span style="font-size:15px;font-weight:500">${members.length > 1 || G.any ? esc(G.title) : esc(members[0].name)}</span><span style="font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(gsub)}</span></div><div style="display:flex;gap:4px;margin-right:-6px">${checks}</div></div>`;
+      const hasPosture = members.some(m => m.k === 'posture');
+      const titleEl = `<span style="font-size:15px;font-weight:500">${members.length > 1 || G.any ? esc(G.title) : esc(members[0].name)}</span>`;
+      const left = hasPosture
+        ? `<button class="ghost" data-a="openPosture" style="flex:1;min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:1px;padding:10px 0;text-align:left">${titleEl}<span style="font-size:12px;font-weight:500;color:var(--gold);white-space:nowrap">How to sit ›</span></button>`
+        : `<div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:1px;padding:10px 0">${titleEl}<span style="font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(gsub)}</span></div>`;
+      return `<div class="row" role="group" aria-label="${esc(G.title)}">${left}<div style="display:flex;gap:4px;margin-right:-6px">${checks}</div></div>`;
     }
     if (RANGES[it.k] && RANGES[it.k].band) {
-      const btns = RANGES[it.k].presets.map(([n, l]) => {
-        const on = v === n, under = on && !done;
-        return `<button class="preset" data-a="setNum" data-v="${it.k}:${n}" aria-pressed="${on}" aria-label="${esc(it.name)} ${l} minutes" style="width:40px;padding:7px 0;font-size:13px;${under ? 'background:#3A4E85;color:#FBF5E3;border-color:transparent' : ''}">${l}</button>`;
-      }).join('');
-      return `<div class="row" role="group" aria-label="${esc(it.name)}, minutes"><div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:1px;padding:10px 0"><span style="font-size:15px;font-weight:500;line-height:1.25">${esc(it.name)}</span><span style="font-size:12px;color:var(--muted);white-space:nowrap">${RANGES[it.k].goal ? 'Minutes · goal 10+' : 'Minutes'}</span></div><div style="display:flex;gap:4px;flex:none">${btns}</div></div>`;
+      const label = new Map(RANGES[it.k].presets);
+      const btn = n => {
+        const on = v === n, l = label.get(n), low = n < 10, goal = n === BAND_GOAL;
+        // unselected: <10 faded grey like the Preliminaries labels, 30 in bold gold; selected: the usual gold (or blue for <10)
+        const look = on ? (low ? 'background:#3A4E85;color:#FBF5E3;border-color:transparent' : '') : low ? 'color:var(--muted);opacity:.6;font-weight:500' : goal ? 'color:#F4D98A;font-weight:800;border:1.5px solid var(--gold);background:rgba(226,190,98,.14)' : '';
+        return `<button class="preset" data-a="setNum" data-v="${it.k}:${n}" aria-pressed="${on}" aria-label="${esc(it.name)} ${l} minutes${goal ? ', the goal' : ''}" style="width:35px;padding:7px 0;font-size:13px;letter-spacing:-.02em;${look}">${l}</button>`;
+      };
+      const grid = BAND_ROWS.map(r => `<div style="display:flex;gap:3px">${r.map(btn).join('')}</div>`).join('');
+      // off the buttons (an older entry, e.g. 35), show the minutes in the line under the name
+      const sub = v && !label.has(v) ? `${v} min · goal ${BAND_GOAL}` : `Goal ${BAND_GOAL} min`;
+      return `<div class="row" role="group" aria-label="${esc(it.name)}, minutes" style="align-items:center;padding:${it.k === 'hongsau' ? '10px 14px 4px' : '10px 14px 10px'} 16px;${it.k === 'hongsau' ? 'min-height:0' : ''}"><div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:1px"><span style="font-size:15px;font-weight:500;line-height:1.25">${esc(it.name)}</span><span style="font-size:12px;color:${v >= BAND_GOAL ? C.gold : 'var(--muted)'};white-space:nowrap">${esc(sub)}${v >= BAND_GOAL ? ' ✓' : ''}</span></div><div style="display:flex;flex-direction:column;gap:6px;flex:none">${grid}</div></div>${it.k === 'hongsau' ? hs4HTML(d) : ''}`;
     }
     if (it.k === 'kriya') {
       const total = kriyaTotal(cur), extra = total !== v;
@@ -1139,6 +1169,10 @@ function pickupHTML() {
 }
 function backupSheetHTML() {
   const head = (title, sub) => `<div style="display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:18px 20px 6px"><div><div class="serif" style="font-size:24px">${title}</div><div style="font-size:12px;color:var(--muted);line-height:1.45">${sub}</div></div><button data-a="closeSheet" aria-label="Close" class="rbtn" style="width:34px;height:34px;font-size:16px">✕</button></div>`;
+  if (S.sheet === 'posture') return `<div class="sheet" role="dialog" aria-modal="true" aria-label="How to sit">${head('How to sit', 'A reminder before Tense &amp; Relax and 20-20-20')}
+    <ul style="margin:6px 0 0;padding:4px 20px calc(env(safe-area-inset-bottom) + 24px) 40px;display:flex;flex-direction:column;gap:10px;font-size:15px;line-height:1.45">
+      ${['Feet flat on the floor', 'Spine straight, held away from the back of the chair', 'Hands resting where the thighs meet the abdomen', 'Body relaxed', 'Attention gently at the point between the eyebrows'].map(x => `<li>${x}</li>`).join('')}
+    </ul></div>`;
   const box = 'width:100%;height:140px;font-size:12px;font-family:ui-monospace,Menlo,monospace;line-height:1.35';
   if (S.sheet === 'copy') return `<div class="sheet" role="dialog" aria-modal="true" aria-label="Copy backup">${head('Copy backup', 'Tap in the box, choose Select All, then Copy. Paste it into Notes or an email to keep it safe.')}
     <div style="padding:10px 20px calc(env(safe-area-inset-bottom) + 22px)"><textarea id="copyBox" readonly style="${box}">${esc(backupText())}</textarea></div></div>`;
@@ -1233,6 +1267,7 @@ const A = {
   toggle: k => { const d = day(curKey()); if (ITEM[k].daily) return setDaily(curKey(), k, !d[k]); update(curKey(), S.session, { [k]: !d[S.session][k] }); },
   inc: k => { const it = ITEM[k], cur = day(curKey())[S.session]; if (it.type === 'bool') return A.toggle(k); update(curKey(), S.session, { [k]: cur[k] + (it.type === 'mins' ? 5 : 1) }); },
   dec: k => { const it = ITEM[k], cur = day(curKey())[S.session]; update(curKey(), S.session, { [k]: Math.max(0, cur[k] - (it.type === 'mins' ? 5 : 1)) }); },
+  toggleHs4: f => { const k = curKey(), t = day(k).hs4; setDaily(k, 'hs4', { ...t, [f]: !t[f] }); },
   setNum: v => {
     const [k, n] = v.split(':'), cur = day(curKey())[S.session][k];
     update(curKey(), S.session, { [k]: cur === Number(n) ? 0 : Number(n) });
@@ -1314,6 +1349,7 @@ const A = {
     try { await navigator.clipboard.writeText(txt); toast('Backup copied — paste it into Notes or an email'); }
     catch (e) { S.sheet = 'copy'; render(); const t = $('#copyBox'); if (t) { t.focus(); t.select(); } }
   },
+  openPosture: () => { S.sheet = 'posture'; render(); },
   openRestore: () => { S.sheet = 'restore'; render(); },
   restorePasted: () => { const t = $('#pasteBox'); if (t && t.value.trim()) restoreFrom(t.value); },
   importData: () => { S.sheet = null; render(); $('#importFile').click(); },
