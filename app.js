@@ -647,8 +647,8 @@ function viewToday() {
       const label = new Map(RANGES[it.k].presets);
       const btn = n => {
         const on = v === n, l = label.get(n), low = n < 10, goal = n === BAND_GOAL;
-        // unselected: <10 faded grey like the Preliminaries labels, 30 in bold gold; selected: the usual gold (or blue for <10)
-        const look = on ? (low ? 'background:#3A4E85;color:#FBF5E3;border-color:transparent' : '') : low ? 'color:var(--muted);opacity:.6;font-weight:500' : goal ? 'color:#F4D98A;font-weight:800;border:1.5px solid var(--gold);background:rgba(226,190,98,.14)' : '';
+        // unselected: <10 faded grey like the Preliminaries labels, 30 in bold gold lettering; selected: the usual gold (or blue for <10)
+        const look = on ? (low ? 'background:#3A4E85;color:#FBF5E3;border-color:transparent' : '') : low ? 'color:var(--muted);opacity:.6;font-weight:500' : goal ? 'color:var(--gold);font-weight:800' : '';
         return `<button class="preset" data-a="setNum" data-v="${it.k}:${n}" aria-pressed="${on}" aria-label="${esc(it.name)} ${l} minutes${goal ? ', the goal' : ''}" style="width:35px;padding:7px 0;font-size:13px;letter-spacing:-.02em;${look}">${l}</button>`;
       };
       const grid = BAND_ROWS.map(r => `<div style="display:flex;gap:3px">${r.map(btn).join('')}</div>`).join('');
