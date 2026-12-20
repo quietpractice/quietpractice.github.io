@@ -1171,7 +1171,7 @@ function backupSheetHTML() {
   const head = (title, sub) => `<div style="display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:18px 20px 6px"><div><div class="serif" style="font-size:24px">${title}</div><div style="font-size:12px;color:var(--muted);line-height:1.45">${sub}</div></div><button data-a="closeSheet" aria-label="Close" class="rbtn" style="width:34px;height:34px;font-size:16px">✕</button></div>`;
   if (S.sheet === 'posture') return `<div class="sheet" role="dialog" aria-modal="true" aria-label="How to sit">${head('How to sit', 'A reminder before Tense &amp; Relax and 20-20-20')}
     <ul style="margin:6px 0 0;padding:4px 20px calc(env(safe-area-inset-bottom) + 24px) 40px;display:flex;flex-direction:column;gap:10px;font-size:15px;line-height:1.45">
-      ${['Feet flat on the floor', 'Spine straight, held away from the back of the chair', 'Hands resting where the thighs meet the abdomen', 'Body relaxed', 'Attention gently at the point between the eyebrows'].map(x => `<li>${x}</li>`).join('')}
+      ${['Feet flat on the floor', 'Spine straight, held away from the back of the chair', 'Chest out, abdomen in', 'Chin parallel to the floor', 'Hands resting where the thighs meet the abdomen', 'Body relaxed', 'Attention gently at the point between the eyebrows'].map(x => `<li>${x}</li>`).join('')}
     </ul></div>`;
   const box = 'width:100%;height:140px;font-size:12px;font-family:ui-monospace,Menlo,monospace;line-height:1.35';
   if (S.sheet === 'copy') return `<div class="sheet" role="dialog" aria-modal="true" aria-label="Copy backup">${head('Copy backup', 'Tap in the box, choose Select All, then Copy. Paste it into Notes or an email to keep it safe.')}
