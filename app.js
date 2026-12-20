@@ -134,7 +134,7 @@ const RANGES = {
   kriya: { hint: 'Count', cols: 5, step: 12, presets: [14, 24, 36, 72, 108].map(n => [n, String(n)]) },
   hongsau: { goal: 10, band: true, hint: 'Minutes · goal 30', cols: 3, presets: BANDS },
   aum: { goal: 10, band: true, hint: 'Minutes · goal 30', cols: 3, presets: BANDS },
-  silence: { open: true, hint: 'Minutes', cols: 5, presets: [[5, '<10'], [10, '10'], [15, '15'], [20, '20']], plus: 5 },   // +5 for longer sittings
+  silence: { open: true, hint: 'Minutes', cols: 5, presets: [[5, '<10'], [10, '10'], [15, '15'], [20, '20'], [30, '30']], plus: 5 },   // one small line like Aum; +5 for longer sittings
 };
 const silLabel = v => !v ? '–' : v < 10 ? '<10' : String(v);   // silence has no top band
 const silGoal = () => Number(S.settings.silenceGoal) || 0;      // optional, per sitting; 0 = none
@@ -643,6 +643,16 @@ function viewToday() {
         : `<div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:1px;padding:10px 0">${titleEl}<span style="font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(gsub)}</span></div>`;
       return `<div class="row" role="group" aria-label="${esc(G.title)}">${left}<div style="display:flex;gap:4px;margin-right:-6px">${checks}</div></div>`;
     }
+    if (it.k === 'silence') {
+      // the same small buttons as Hong-Sau and Aum, with +5 for longer sittings; the minutes show in the line under the name
+      const R = RANGES.silence, sg = silGoal(), reached = sg && v >= sg, onPreset = R.presets.some(([n]) => n === v);
+      const btn = ([n, l]) => { const on = v === n, goal = sg && n === sg && !on;
+        return `<button class="preset" data-a="setNum" data-v="silence:${n}" aria-pressed="${on}" aria-label="Sitting in silence ${l} minutes${n === sg ? ', your goal' : ''}" style="width:35px;padding:7px 0;font-size:13px;letter-spacing:-.02em;${goal ? 'color:var(--gold);font-weight:800' : ''}">${l}</button>`; };
+      const plus = `<button class="preset" data-a="stepNum" data-v="silence:${R.plus}" aria-pressed="${!!v && !onPreset}" aria-label="Sitting in silence: add ${R.plus} minutes" style="width:35px;padding:7px 0;font-size:13px;letter-spacing:-.02em">+${R.plus}</button>`;
+      const mins = v ? fmtVal('silence', v) : 'Minutes';
+      const sub = sg ? `${mins} · goal ${sg}${reached ? ' ✓' : ''}` : mins;
+      return `<div class="row" role="group" aria-label="Sitting in silence, minutes" style="flex-direction:column;align-items:stretch;gap:0;padding:0"><div style="display:flex;align-items:center;gap:12px;padding:10px 14px 10px 16px"><div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:1px"><span style="font-size:15px;font-weight:500;line-height:1.25">${esc(it.name)}</span><span id="val-silence" style="font-size:12px;color:${reached ? C.gold : v ? C.pale : 'var(--muted)'};white-space:nowrap">${esc(sub)}</span></div><div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px;flex:none;align-self:flex-start;margin-top:2px"><div style="display:flex;gap:3px">${R.presets.map(btn).join('')}${plus}</div>${sg ? '' : `<button class="ghost" data-a="goSilGoal" style="padding:4px 2px 0;font-size:13px;font-weight:500;color:var(--gold)">Set goal ›</button>`}</div></div></div>`;
+    }
     if (RANGES[it.k] && RANGES[it.k].band) {
       const label = new Map(RANGES[it.k].presets);
       const btn = n => {
@@ -956,7 +966,7 @@ function viewSettings() {
     <div class="card" style="overflow:hidden">
       ${ITEMS.filter(it => !it.reading).map(it => { const nm = it.name, on = !(st.hidden || []).includes(it.k);
         return row(esc(nm), it.optional ? 'Not needed for a complete day' : '', sw('toggleItem', it.k, nm, on))
-          + (it.k === 'silence' && on ? `<div style="border-top:1px solid var(--line)">${row('Silence goal', 'Per sitting · optional, raise it when you are ready', stepper('silGoalDec', 'silGoalInc', `<span style="font-size:${silGoal() ? 20 : 15}px">${silGoal() ? `${silGoal()} min` : 'None'}</span>`, 'silence goal'))}</div>` : '')
+          + (it.k === 'silence' && on ? `<div id="silGoalRow" style="border-top:1px solid var(--line);transition:box-shadow .4s">${row('Silence goal', 'Per sitting · optional, raise it when you are ready', stepper('silGoalDec', 'silGoalInc', `<span style="font-size:${silGoal() ? 20 : 15}px">${silGoal() ? `${silGoal()} min` : 'None'}</span>`, 'silence goal'))}${S.fromSil ? `<button class="ghost" data-a="backSil" style="display:block;margin:-6px 0 0 16px;padding:0 0 12px;font-size:13px;font-weight:500;color:var(--gold);text-align:left">‹ Back to Sitting in silence</button>` : ''}</div>` : '')
           + (it.k === 'affirm' && on ? `<div style="padding:0 16px 14px"><textarea data-i="affirmText" rows="3" maxlength="400" placeholder="Type the affirmation you are practicing…" aria-label="Your affirmation" style="width:100%;box-sizing:border-box">${esc(st.affirmation || '')}</textarea><div style="font-size:12px;color:var(--subtle);margin-top:6px">It appears on your Practice page as a reminder.</div>${affirmLogHTML(st)}</div>` : ''); }).join('')}
     </div>
     <p style="margin:-8px 4px 0;font-size:12px;line-height:1.5;color:var(--subtle)">Switched-off techniques are hidden from the Practice screen. Anything already logged for them is kept.</p>
@@ -1244,7 +1254,7 @@ function render() {
   const ov = $('#overlay');
   if (S.picker || S.pickup || S.sheet) { ov.innerHTML = S.sheet ? backupSheetHTML() : S.pickup ? pickupHTML() : pickerHTML(); ov.hidden = false; } else { ov.hidden = true; ov.innerHTML = ''; }
 }
-function goTab(t) { S.tab = t; S.barSel = null; S.picker = false; S.pickup = false; S.sheet = null; render(); $('#scroll').scrollTop = 0; }
+function goTab(t) { S.fromSil = false; S.tab = t; S.barSel = null; S.picker = false; S.pickup = false; S.sheet = null; render(); $('#scroll').scrollTop = 0; }
 
 // ---------- actions ----------
 const curKey = () => keyOf(dayAt(S.off));
@@ -1287,6 +1297,9 @@ const A = {
   silGoalInc: () => setSettings({ silenceGoal: Math.min(180, silGoal() + 5) }),
   silGoalDec: () => setSettings({ silenceGoal: Math.max(0, silGoal() - 5) }),
   goalDec: () => setSettings({ goal: Math.max(240, S.settings.goal - 15) }),
+  // from the Practice page: open Settings at the silence goal and glow it briefly so the eye finds it
+  goSilGoal: () => { goTab('settings'); S.fromSil = true; render(); const r = $('#silGoalRow'); if (!r) return; r.scrollIntoView({ block: 'center' }); r.style.boxShadow = 'inset 0 0 0 2px var(--gold)'; setTimeout(() => { r.style.boxShadow = ''; }, 1800); },
+  backSil: () => { goTab('today'); const r = document.querySelector('[aria-label="Sitting in silence, minutes"]'); if (!r) return; r.scrollIntoView({ block: 'center' }); r.style.transition = 'box-shadow .4s'; r.style.boxShadow = 'inset 0 0 0 2px var(--gold)'; setTimeout(() => { r.style.boxShadow = ''; }, 1800); },
   goTechniques: () => { goTab('settings'); const t = $('#techniques'); if (t && t.scrollIntoView) t.scrollIntoView({ block: 'start' }); },
   setReadGoal: v => { const [k, g] = v.split(':'); setSettings({ readGoal: { ...(S.settings.readGoal || {}), [k]: g } }); },
   toggleReadLines: () => setSettings({ readLinesOn: S.settings.readLinesOn === false }),
